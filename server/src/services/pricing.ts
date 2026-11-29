@@ -17,7 +17,7 @@ export const EXTRA_DAILY_PRICE = 490;
 export const COMPATIBILITY_PRICE = 3900;
 
 /** 하루 1회 무료 (스프레드별로 따로 센다) */
-const DAILY_FREE_SPREADS: ReadonlySet<SpreadType> = new Set<SpreadType>(['one-card', 'yes-no', 'daily-fortune']);
+const DAILY_FREE_SPREADS: ReadonlySet<SpreadType> = new Set<SpreadType>(['one-card', 'yes-no', 'daily-fortune', 'tomorrow-fortune']);
 
 /** 유료 스프레드 가격. 여기 없는 스프레드는 하루 1회 무료 대상이다 */
 const SPREAD_PRICES: Partial<Record<SpreadType, number>> = {

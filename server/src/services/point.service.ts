@@ -76,22 +76,26 @@ export async function linkSpendToReading(transactionId: string, readingId: strin
 }
 
 /**
- * 오늘의 무료 리딩을 차지한다. 이미 썼으면 false.
+ * 오늘의 무료 리딩을 차지하고 차지한 날짜('YYYY-MM-DD')를 돌려준다. 이미 썼으면 null.
  * 유니크 제약으로 판정과 기록을 한 번에 해서, 같은 요청을 동시에 여러 개 보내도 하나만 무료가 된다.
  */
-export async function claimDailyFree(userId: string, spreadType: string): Promise<boolean> {
+export async function claimDailyFree(userId: string, spreadType: string): Promise<string | null> {
+  const day = todayKst();
   try {
-    await prisma.dailyFreeUse.create({ data: { userId, spreadType, day: todayKst() } });
-    return true;
+    await prisma.dailyFreeUse.create({ data: { userId, spreadType, day } });
+    return day;
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return false;
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return null;
     throw e;
   }
 }
 
-/** 무료로 시작한 리딩이 실패했을 때 오늘의 무료를 되돌린다 */
-export async function releaseDailyFree(userId: string, spreadType: string): Promise<void> {
-  await prisma.dailyFreeUse.deleteMany({ where: { userId, spreadType, day: todayKst() } });
+/**
+ * 무료로 시작한 리딩이 실패했을 때 그 무료를 되돌린다.
+ * day는 claimDailyFree가 돌려준 날짜 — 자정을 넘겨 실패해도 새 날짜의 기록을 지우지 않는다.
+ */
+export async function releaseDailyFree(userId: string, spreadType: string, day: string): Promise<void> {
+  await prisma.dailyFreeUse.deleteMany({ where: { userId, spreadType, day } });
 }
 
 export type SettleResult = 'settled' | 'already' | 'not-pending';

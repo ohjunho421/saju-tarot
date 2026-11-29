@@ -10,6 +10,13 @@ interface IntegratedResultProps {
   onReset: () => void;
 }
 
+// 오늘·내일의 운세 제목 아래 날짜 (dayOffset=1이면 내일)
+function fortuneDate(dayOffset: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + dayOffset);
+  return date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+}
+
 export default function IntegratedResult({ reading, onReset }: IntegratedResultProps) {
   const { drawnCards, interpretation, elementalHarmony, personalizedAdvice, adviceCardInterpretation, compatibilityReading, easyReading, question, spreadType } = reading;
 
@@ -89,11 +96,11 @@ export default function IntegratedResult({ reading, onReset }: IntegratedResultP
       {/* 헤더 */}
       <div className="text-center">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">
-          {spreadType === 'daily-fortune' ? '☀️ 오늘의 운세' : '통합 해석 결과'}
+          {spreadType === 'daily-fortune' ? '☀️ 오늘의 운세' : spreadType === 'tomorrow-fortune' ? '🌙 내일의 운세' : '통합 해석 결과'}
         </h1>
         <p className="text-sm md:text-base text-white/70">
-          {spreadType === 'daily-fortune' 
-            ? `${new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })} · 사주 맞춤 운세`
+          {spreadType === 'daily-fortune' || spreadType === 'tomorrow-fortune'
+            ? `${fortuneDate(spreadType === 'tomorrow-fortune' ? 1 : 0)} · 사주 맞춤 운세`
             : '사주 만세력과 타로의 조화'}
         </p>
       </div>

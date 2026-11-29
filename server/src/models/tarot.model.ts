@@ -33,7 +33,7 @@ export interface DrawnCard {
   positionMeaning: string;
 }
 
-export type SpreadType = 'one-card' | 'two-card' | 'three-card' | 'celtic-cross' | 'saju-custom' | 'six-months' | 'yes-no' | 'problem-solution' | 'compatibility' | 'daily-fortune' | 'custom';
+export type SpreadType = 'one-card' | 'two-card' | 'three-card' | 'celtic-cross' | 'saju-custom' | 'six-months' | 'yes-no' | 'problem-solution' | 'compatibility' | 'daily-fortune' | 'tomorrow-fortune' | 'custom';
 
 // 사용자와 대화로 만든 맞춤 배치의 자리 (spreadType === 'custom')
 export interface CustomPosition {
@@ -93,6 +93,7 @@ export const SPREAD_POSITIONS: Record<SpreadType, string[]> = {
   'problem-solution': ['문제의 원인', '해결책'],  // 문제-해결 구조
   'compatibility': ['나의 기운', '상대방의 기운', '두 사람의 관계', '앞으로의 흐름'],  // 궁합 전용
   'daily-fortune': ['총운', '금전운', '연애운'],  // 오늘의 운세
+  'tomorrow-fortune': ['총운', '금전운', '연애운'],  // 내일의 운세 (해석 날짜만 내일)
   'custom': []  // 맞춤 배치: 자리는 요청마다 customPositions로 받는다
 };
 
@@ -147,6 +148,11 @@ export const SPREAD_DESCRIPTIONS: Record<SpreadType, { name: string; description
     name: '오늘의 운세',
     description: '세 장으로 오늘 하루의 총운, 금전운, 연애운을 확인',
     bestFor: '오늘의 전체 운세, 일일 금전/연애 흐름, 하루의 방향'
+  },
+  'tomorrow-fortune': {
+    name: '내일의 운세',
+    description: '세 장으로 내일 하루의 총운, 금전운, 연애운을 미리 확인',
+    bestFor: '내일의 전체 운세, 내일 일정 준비, 하루 앞의 방향'
   },
   'custom': {
     name: '맞춤 배치',

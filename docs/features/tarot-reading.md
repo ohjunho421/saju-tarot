@@ -1,7 +1,7 @@
 ---
 feature: 타로 리딩
 status: active
-last_modified: 2026-11-05
+last_modified: 2026-11-29
 files:
   - server/src/services/tarot.service.ts
   - server/src/models/tarot.model.ts
@@ -68,3 +68,4 @@ tags: [타로, 카드, 스프레드, 리딩, 정방향, 역방향]
 | 2026-11-04 | 카드 앞면 틀을 새 그림 비율(24:43)에 맞춤: 보드 기준 카드 80x120 → 67x120(높이 고정이라 배치 좌표 그대로), 쉽게 보기 썸네일 aspect-[2/3] → aspect-[24/43]. 부채꼴 덱·슬롯 줄(뒷면만 표시)은 그대로 | cardSelectionConfig.ts, EasyReadingView.tsx | 2:3 틀에서 그림 아래 카드 이름이 잘림 |
 | 2026-11-05 | 역방향을 뽑는 순간이 아니라 덱을 섞을 때 자리마다 정해 두고(30%), 뽑은 자리의 방향을 그대로 씀. 확률은 같음 | CardSelection.tsx | 실제 타로처럼 섞을 때 방향도 섞여 있어야 한다는 요청 |
 | 2026-11-05 | 섞을 때 "역방향 비율"을 먼저 뽑던 단계를 제거. 섞는 동안 카드 한 장 한 장이 독립적으로 뒤집히거나 안 뒤집히는 것(50%)만 남김. 덱 배열·방향은 섞을 때 전부 확정되고 뽑기는 그 자리 정보를 읽기만 함 | CardSelection.tsx | 비율 개념은 실제 타로에 없다는 피드백 |
+| 2026-11-29 | 내일의 운세(`tomorrow-fortune`) 추가: 총운·금전운·연애운 3장, 해석 날짜·절기만 내일(한국 시간). 스프레드 목록에서 오늘의 운세·내일의 운세를 맨 앞(넓은 화면 첫 줄)으로 이동. 내일의 운세를 고르고 질문을 비우면 "내일의 운세를 봐주세요"로 내일의 운세를 봄(그 외 빈 질문은 기존대로 오늘의 운세). "내일 운세"처럼 짧은 질문도 내일의 운세로 연결. 결과 제목 "🌙 내일의 운세 + 내일 날짜" | tarot.model.ts, TarotReading.tsx, cardSelectionConfig.ts, IntegratedResult.tsx, HistoryPage.tsx, PolicyPage.tsx, types/index.ts | 오늘의 운세를 위로 올리고 내일의 운세도 만들어 달라는 요청 |

@@ -1,7 +1,7 @@
 ---
 feature: AI 해석
 status: active
-last_modified: 2026-11-19
+last_modified: 2026-11-29
 files:
   - server/src/services/ai.service.ts
   - server/src/data/day-master-traits.ts
@@ -65,7 +65,7 @@ Gemini(primary)와 Claude(fallback) 두 AI를 사용해 타로 카드를 해석�
 - 리딩 흐름(2026-11-18~): 공감(이 상황에서 느꼈을 마음) → 카드가 하는 말 → 구체적으로 해볼 행동. 페르소나(일간·별자리·MBTI)는 리딩에서 말하지 않고, 어떤 마음일지 헤아리고 조언 말투를 고르는 데만 쓴다. summary는 ① 공감 2문장 ② 카드의 결론+이유 ③ 오늘·이번 주에 해볼 행동 세 문단. 오늘의 운세는 오늘 느낄 법한 마음 + 해볼 일, 절기와 일간 기운의 관계 설명은 유지(MBTI 유형 이름은 쓰지 않음). 오행 조화(elementalHarmony)·MBTI 조언(mbtiAdvice) 항목은 기존대로 사주·MBTI를 설명한다.
 - `data/day-master-traits.ts`: 10천간별 상징·본성·강점·약점·고민이 생기기 쉬운 지점·와닿는 말 방식. 같은 화(火)라도 병화(태양)와 정화(촛불)를 구분한다. 데이터가 없으면 기존 오행 5개 설명으로 대체.
 - Step 1(analyzeContext) 출력에 `persona`(일간·별자리·MBTI를 합친 모습), `feeling`(이 상황에서 느꼈을 마음, 성향 설명 없이. 2026-11-18 전에는 `worryRoot` 고민의 뿌리), `previousLink`(이어지는 이전 상담) 추가. 세 필드는 cleanSpreadText로 정리·길이 제한 후 Step 2에 들어간다. 이력이 없으면 previousLink는 강제로 빈 값. Step 1 실패 시 일간 성향으로 기본 페르소나를 만든다.
-- 이전 리딩 재료(컨트롤러 toPreviousReading): 최근 3건(오늘의 운세 제외)의 질문, 그때 카드, easyReading.headline, 요약(`===CARD_DETAILS===` 앞 300자). Step 1·Step 2·레거시 프롬프트 모두에 들어간다.
+- 이전 리딩 재료(컨트롤러 toPreviousReading): 최근 3건(오늘·내일의 운세 제외)의 질문, 그때 카드, easyReading.headline, 요약(`===CARD_DETAILS===` 앞 300자). Step 1·Step 2·레거시 프롬프트 모두에 들어간다.
 - 응답 JSON 필드·저장 컬럼은 변경 없음. 페르소나는 프롬프트 내부에서만 쓰고 화면에 노출하지 않는다.
 - Step 1 응답·파싱 로그는 길이만 남긴다(본문에 고민·이전 질문이 담김).
 - 읽기 쉬움 유지: 카드별로 "○○님에게는 ~" 한 문장만 이 사람에게 맞춘 의미를 붙이고, 일간·별자리·MBTI 이름이나 성격 설명은 summary·cardReadings·easyReading에 쓰지 않는다. 프롬프트 끝의 "쓰기 전 마지막 확인"에서 해요체·문장 50자 안팎·마크다운 금지를 다시 강조한다(화면은 텍스트를 그대로 보여줘 `**`가 노출됨). 일간 데이터의 `symbol`(촛불, 태양 등)은 현재 프롬프트에서 쓰지 않는다.
@@ -109,3 +109,4 @@ Gemini(primary)와 Claude(fallback) 두 AI를 사용해 타로 카드를 해석�
 | 2026-11-18 | 리딩 흐름을 공감 → 카드 → 구체적 행동으로 변경. 페르소나는 리딩에서 말하지 않고 공감·조언 맞춤에만 사용. Step 1 worryRoot → feeling(느꼈을 마음), summary 세 문단(공감·카드의 답·해볼 것), 카드 해석·쉽게 보기에서 일간·별자리·MBTI 이름과 성격 설명 금지, 오늘의 운세의 "INFJ 타입은 ~" 예시를 유형 이름 없는 조언으로. 오행 조화·MBTI 조언 항목은 유지. 로컬 키(Gemini 크레딧 소진 402, Claude 키 무효 401)로 실제 출력 확인은 못 하고 조립된 프롬프트만 확인 | ai.service.ts | 페르소나를 굳이 말하지 말고 공감 → 카드 해석 → 구체적 행동 흐름으로 해 달라는 요청 |
 | 2026-11-19 | AI가 JSON 양식의 작성 지침을 내용 대신 그대로 돌려주면 걸러내기: 프롬프트에 JSON 작성법(지침을 옮기지 말 것) 추가, 오늘의 운세 cardReadings 지침을 지시문으로 바꿈, 응답 검사(분량·줄바꿈·순서 지시 표현) 후 Step 2 한 번 재요청 → 레거시 → 실패. 긴 해석 요청은 requestLongReading 하나로 합침. 운영 키로 오늘의 운세 1회 생성해 정상 응답이 걸리지 않음 확인 | ai.service.ts, utils/prompt-echo.ts | 오늘의 운세 화면에 프롬프트 지시문이 그대로 출력됨 |
 | 2026-11-19 | 리딩을 상담사 목소리로 듣기 추가. 리딩을 1분 내외의 말하는 대본으로 다시 쓰고(generateVoiceScript) Fish Audio 무료 모델로 mp3를 만들어 결과·기록 화면에서 재생. 보안 리뷰 반영: 리딩 자료 블록·카드 이름 검사로 프롬프트 주입 차단, 이름 제외, 하루 전체 상한·동시 3개·다시 듣기 제한, 전체 마감·응답 크기 상한, 화면 이탈 시 요청 취소. 운영 키로 대본·음성 생성과 주입 시도 확인(308자 대본, 합성 25초) | ai.service.ts, fish-tts.service.ts, reading-voice.controller.ts, ai-interpretation.routes.ts, ReadingVoicePlayer.tsx, IntegratedResult.tsx, HistoryPage.tsx, api.ts | 리딩을 실제 상담사처럼 쉽게 이야기해 주는 음성으로 듣고 싶다는 요청 |
+| 2026-11-29 | 내일의 운세: `DateHelper.getCurrentDateContext(1)`로 날짜·요일·절기·계절을 내일 기준으로 넘기고, 오늘의 운세 프롬프트를 `fortuneDay`(오늘/내일)로 공용화(오늘의 운세 문구는 사실상 같음). 스프레드 추천 프롬프트·허용값·규칙 기반 추천("내일" 포함 운세 질문)에 tomorrow-fortune 추가, 이전 리딩 재료에서 내일의 운세도 제외. 로컬에 AI 키가 없어 실제 생성 출력은 확인 못 함(날짜 계산·요금만 실행 확인) | ai.service.ts, date-helper.ts, ai-interpretation.controller.ts | 내일의 운세 추가 요청 |
