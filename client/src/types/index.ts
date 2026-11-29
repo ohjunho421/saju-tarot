@@ -85,7 +85,7 @@ export interface SajuAnalysis {
 
 // 타로 관련 타입
 export type TarotSuit = 'major' | 'wands' | 'cups' | 'swords' | 'pentacles';
-export type SpreadType = 'one-card' | 'two-card' | 'three-card' | 'celtic-cross' | 'saju-custom' | 'six-months' | 'yes-no' | 'problem-solution' | 'compatibility' | 'daily-fortune' | 'custom';
+export type SpreadType = 'one-card' | 'two-card' | 'three-card' | 'celtic-cross' | 'saju-custom' | 'six-months' | 'yes-no' | 'problem-solution' | 'compatibility' | 'daily-fortune' | 'tomorrow-fortune' | 'custom';
 
 // 대화로 만든 맞춤 배치 (spreadType === 'custom')
 export interface CustomPosition {

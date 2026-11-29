@@ -21,9 +21,10 @@ export class DateHelper {
     return new Date(utc + kstOffset * 60000);
   }
 
-  // 현재 날짜 컨텍스트 생성 (한국 시간 기준)
-  static getCurrentDateContext(): DateContext {
+  // 현재 날짜 컨텍스트 생성 (한국 시간 기준). dayOffset=1이면 내일 날짜 (내일의 운세)
+  static getCurrentDateContext(dayOffset = 0): DateContext {
     const now = this.getKSTDate();
+    now.setDate(now.getDate() + dayOffset);
     const solar = Solar.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
     const lunar = solar.getLunar();
 

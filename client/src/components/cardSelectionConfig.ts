@@ -13,6 +13,7 @@ export const SPREAD_CARD_COUNTS: Record<SpreadType, number> = {
   'problem-solution': 2,
   'compatibility': 4,
   'daily-fortune': 3,
+  'tomorrow-fortune': 3,
   'custom': 0 // 맞춤 배치: 장수는 customPositions로 정해짐
 };
 
@@ -28,6 +29,7 @@ export const POSITION_LABELS: Record<SpreadType, string[]> = {
   'problem-solution': ['문제의 원인', '해결책'],
   'compatibility': ['나의 기운', '상대방의 기운', '두 사람의 관계', '앞으로의 흐름'],
   'daily-fortune': ['총운', '금전운', '연애운'],
+  'tomorrow-fortune': ['총운', '금전운', '연애운'],
   'custom': []
 };
 
@@ -44,6 +46,7 @@ export const GUIDANCE_MESSAGES: Record<SpreadType, string> = {
   'problem-solution': '현재 직면한 문제를 떠올리며 두 장의 카드를 선택하세요.',
   'compatibility': '두 사람의 에너지와 인연을 떠올리며 네 장의 카드를 차례로 선택하세요.',
   'daily-fortune': '오늘 하루의 운세를 살펴봅니다. 총운, 금전운, 연애운 카드를 차례로 선택하세요.',
+  'tomorrow-fortune': '내일 하루의 운세를 미리 살펴봅니다. 총운, 금전운, 연애운 카드를 차례로 선택하세요.',
   'custom': '함께 만든 자리를 하나씩 떠올리며 카드를 차례로 선택하세요.'
 };
 
@@ -165,6 +168,11 @@ export const POSITION_GUIDANCE: Record<SpreadType, string[]> = {
     '💰 금전운 카드 - 오늘의 재물과 금전 흐름을 떠올리며 카드를 뽑아주세요',
     '💕 연애운 카드 - 오늘의 사랑과 인연의 기운을 느끼며 카드를 뽑아주세요'
   ],
+  'tomorrow-fortune': [
+    '🌙 총운 카드 - 내일 하루의 전체적인 기운과 흐름을 떠올리며 카드를 뽑아주세요',
+    '💰 금전운 카드 - 내일의 재물과 금전 흐름을 떠올리며 카드를 뽑아주세요',
+    '💕 연애운 카드 - 내일의 사랑과 인연의 기운을 느끼며 카드를 뽑아주세요'
+  ],
   'custom': [] // 자리별 안내는 customPositions의 meaning을 쓴다
 };
 
@@ -224,6 +232,11 @@ export const SPREAD_LAYOUTS: Record<SpreadType, CardPosition[]> = {
     { x: 0, y: -120 }    // 앞으로의 흐름 (중앙 위)
   ],
   'daily-fortune': [
+    { x: -150, y: 0 },   // 총운
+    { x: 0, y: 0 },      // 금전운
+    { x: 150, y: 0 }     // 연애운
+  ],
+  'tomorrow-fortune': [
     { x: -150, y: 0 },   // 총운
     { x: 0, y: 0 },      // 금전운
     { x: 150, y: 0 }     // 연애운

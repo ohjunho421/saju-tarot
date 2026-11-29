@@ -18,7 +18,9 @@ const MAX_QUESTION_LENGTH = 200;
 
 // AI 추천 API는 5자 이상만 받으므로, "연애운"처럼 짧은 질문은 여기서 정한다
 function spreadForShortQuestion(question: string): SpreadType | null {
-  if (question.includes('운세') || question.includes('총운')) return 'daily-fortune';
+  const isFortune = question.includes('운세') || question.includes('총운');
+  if (question.includes('내일') && (isFortune || /운$/.test(question))) return 'tomorrow-fortune';
+  if (isFortune) return 'daily-fortune';
   if (/운$/.test(question)) return 'three-card'; // 연애운, 금전운처럼 특정 운만 물을 때
   return null;
 }
@@ -68,7 +70,20 @@ export default function TarotReading({ onComplete }: TarotReadingProps) {
     isLunar: false,
   });
 
+  // 오늘·내일의 운세를 맨 앞에 둔다 (넓은 화면에서는 첫 줄에 나란히)
   const spreads = [
+    {
+      type: 'daily-fortune' as SpreadType,
+      name: '오늘의 운세',
+      description: '총운 · 금전운 · 연애운',
+      cards: 3
+    },
+    {
+      type: 'tomorrow-fortune' as SpreadType,
+      name: '내일의 운세',
+      description: '내일의 총운 · 금전운 · 연애운',
+      cards: 3
+    },
     {
       type: 'one-card' as SpreadType,
       name: '원 카드',
@@ -122,12 +137,6 @@ export default function TarotReading({ onComplete }: TarotReadingProps) {
       name: '궁합 리딩',
       description: '두 사람의 에너지와 관계 흐름',
       cards: 4
-    },
-    {
-      type: 'daily-fortune' as SpreadType,
-      name: '오늘의 운세',
-      description: '총운 · 금전운 · 연애운',
-      cards: 3
     }
   ];
 
@@ -200,18 +209,20 @@ export default function TarotReading({ onComplete }: TarotReadingProps) {
       return;
     }
 
-    // 질문 없이 뽑으면 오늘의 운세. 질문이 있으면 사용자가 고른 스프레드나 AI 추천을 그대로 따른다
+    // 질문 없이 뽑으면 오늘의 운세(내일의 운세를 골랐으면 내일의 운세). 질문이 있으면 사용자가 고른 스프레드나 AI 추천을 그대로 따른다
     // (운세 단어만 보고 오늘의 운세로 바꾸면 "올해 연애운" 같은 질문까지 오늘 하루로 바뀐다)
+    const tomorrowPicked = selectedSpread === 'tomorrow-fortune';
     let finalSpread: SpreadType = selectedSpread;
     if (!trimmed) {
-      finalSpread = 'daily-fortune';
+      finalSpread = tomorrowPicked ? 'tomorrow-fortune' : 'daily-fortune';
     } else if (spreadSource === 'default') {
       finalSpread = trimmed.length >= 5
         ? (await fetchRecommendation()) ?? selectedSpread
         : spreadForShortQuestion(trimmed) ?? selectedSpread;
     }
 
-    const finalQuestion = !trimmed ? '오늘의 운세를 봐주세요' : question.slice(0, MAX_QUESTION_LENGTH);
+    const emptyQuestion = tomorrowPicked ? '내일의 운세를 봐주세요' : '오늘의 운세를 봐주세요';
+    const finalQuestion = !trimmed ? emptyQuestion : question.slice(0, MAX_QUESTION_LENGTH);
     onComplete(finalSpread, finalQuestion, includeAdviceCard, partnerInfo, partnerMbti || undefined);
   };
 
@@ -657,7 +668,9 @@ export default function TarotReading({ onComplete }: TarotReadingProps) {
           >
             {analyzingQuestion
               ? '질문에 맞는 카드 배치를 고르는 중...'
-              : !question.trim() ? '✨ 오늘의 운세 보기' : `카드 뽑기 ${includeAdviceCard ? '+ 조언 카드' : ''}`}
+              : !question.trim()
+                ? (selectedSpread === 'tomorrow-fortune' ? '🌙 내일의 운세 보기' : '✨ 오늘의 운세 보기')
+                : `카드 뽑기 ${includeAdviceCard ? '+ 조언 카드' : ''}`}
           </button>
           {showPartnerInfo && priceLabel(selectedSpread, true) && (
             <p className="-mt-6 text-center text-xs text-mystical-gold">
@@ -714,6 +727,9 @@ export default function TarotReading({ onComplete }: TarotReadingProps) {
           )}
           {selectedSpread === 'daily-fortune' && (
             <p>오늘 하루의 전체 운세(총운), 금전운, 연애운을 세 장의 카드로 살펴봅니다. 당신의 사주 만세력, 12신살, MBTI를 반영하여 오늘 날짜의 절기와 연관 지어 해석해 드립니다.</p>
+          )}
+          {selectedSpread === 'tomorrow-fortune' && (
+            <p>내일 하루의 총운, 금전운, 연애운을 세 장의 카드로 미리 살펴봐요. 사주 만세력, 12신살, MBTI를 반영해 내일 날짜의 절기와 연관 지어 해석해 드려요. 질문을 비워 두고 뽑아도 내일의 운세를 봐요.</p>
           )}
         </div>
       </div>

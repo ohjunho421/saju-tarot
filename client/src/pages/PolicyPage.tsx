@@ -13,6 +13,7 @@ const SPREAD_NAMES: Record<SpreadType, string> = {
   'one-card': '원 카드',
   'yes-no': '예/아니오',
   'daily-fortune': '오늘의 운세',
+  'tomorrow-fortune': '내일의 운세',
   'two-card': '투 카드 (A vs B)',
   'three-card': '쓰리 카드',
   'problem-solution': '문제와 해결',

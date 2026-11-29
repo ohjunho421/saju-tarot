@@ -142,8 +142,8 @@ class PartnerInfoError extends Error {}
 export const getAIIntegratedReading = async (req: Request, res: Response): Promise<void> => {
   // 포인트를 차감한 뒤 리딩이 실패하면 catch에서 되돌린다
   let spent: { userId: string; cost: number; transactionId: string } | null = null;
-  // 오늘의 무료를 차지한 뒤 리딩이 실패하면 catch에서 되돌린다
-  let freeClaim: { userId: string; spreadType: string } | null = null;
+  // 오늘의 무료를 차지한 뒤 리딩이 실패하면 catch에서 되돌린다 (차지한 날짜로 되돌려야 자정을 넘겨도 맞다)
+  let freeClaim: { userId: string; spreadType: string; day: string } | null = null;
   try {
     if (!req.user) {
       res.status(401).json({ error: '인증이 필요합니다.' });
@@ -212,8 +212,9 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
     // 하루 1회 무료는 "확인 후 기록"이 아니라 기록을 먼저 차지한다 — 동시에 여러 번 요청해도 하나만 무료
     let usedFreeToday = false;
     if (paid && !hasPartner && isDailyFreeSpread(spreadType)) {
-      if (await claimDailyFree(user.id, spreadType)) {
-        freeClaim = { userId: user.id, spreadType };
+      const claimedDay = await claimDailyFree(user.id, spreadType);
+      if (claimedDay) {
+        freeClaim = { userId: user.id, spreadType, day: claimedDay };
       } else {
         usedFreeToday = true;
       }
@@ -240,9 +241,9 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
     }
 
     // 최근 리딩 내역 조회 (리딩 흐름 연결용)
-    // 오늘의 운세는 고민 흐름이 없고 매일 쌓이면 실제 고민 리딩을 밀어내므로 제외
+    // 오늘·내일의 운세는 고민 흐름이 없고 매일 쌓이면 실제 고민 리딩을 밀어내므로 제외
     const recentReadings = await prisma.reading.findMany({
-      where: { userId: user.id, spreadType: { not: 'daily-fortune' } },
+      where: { userId: user.id, spreadType: { notIn: ['daily-fortune', 'tomorrow-fortune'] } },
       orderBy: { createdAt: 'desc' },
       take: 3, // 최근 3개만
       select: {
@@ -362,7 +363,7 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
     console.error('AI 해석 생성 오류:', error);
     let refunded = false;
     if (freeClaim) {
-      await releaseDailyFree(freeClaim.userId, freeClaim.spreadType).catch((e: unknown) =>
+      await releaseDailyFree(freeClaim.userId, freeClaim.spreadType, freeClaim.day).catch((e: unknown) =>
         console.error('무료 리딩 기록 되돌리기 실패:', e instanceof Error ? e.message : e)
       );
     }
