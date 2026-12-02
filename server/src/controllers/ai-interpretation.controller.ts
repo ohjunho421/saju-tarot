@@ -331,7 +331,7 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
         adviceCardInterpretation: aiInterpretation.adviceCardInterpretation,
         compatibilityReading: aiInterpretation.compatibilityReading || null,
         ...(aiInterpretation.easyReading ? { easyReading: aiInterpretation.easyReading as any } : {}),
-        aiProvider: process.env.GEMINI_API_KEY ? 'gemini' : 'claude'
+        aiProvider: (process.env.CLAUDE_API_KEY || process.env.ANTHROPIC_API_KEY) ? 'claude' : 'gemini'
       }
     });
 

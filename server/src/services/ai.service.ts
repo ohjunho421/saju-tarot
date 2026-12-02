@@ -312,16 +312,9 @@ ${conversation}
 JSON으로만 답하세요:
 {"message": "...", "name": "배치 이름 (15자 이내)", "positions": [{"label": "...", "meaning": "..."}]}`;
 
+    // Claude 먼저, 실패하면 Gemini (2026-12: Gemini 비용을 줄이려고 순서를 바꿨다)
     let response = '';
-    if (this.gemini) {
-      try {
-        // 사용자 입력이 그대로 들어가는 기능이라, 일부러 실패를 유도해 비싼 pro까지 호출되지 않게 flash만 쓴다
-        response = await this.tryGeminiWithFallback(prompt, 1024, { jsonMode: true, models: ['gemini-2.5-flash'] });
-      } catch (geminiError) {
-        console.warn('⚠️ 맞춤 배치 Gemini 실패:', (geminiError as Error).message);
-      }
-    }
-    if (!response && this.claude) {
+    if (this.claude) {
       try {
         const message = await this.claude.messages.create({
           model: 'claude-sonnet-4-5-20250929',
@@ -331,6 +324,14 @@ JSON으로만 답하세요:
         response = message.content[0].type === 'text' ? message.content[0].text : '';
       } catch (claudeError) {
         console.warn('⚠️ 맞춤 배치 Claude 실패:', (claudeError as Error).message);
+      }
+    }
+    if (!response && this.gemini) {
+      try {
+        // 사용자 입력이 그대로 들어가는 기능이라, 일부러 실패를 유도해 비싼 pro까지 호출되지 않게 flash만 쓴다
+        response = await this.tryGeminiWithFallback(prompt, 1024, { jsonMode: true, models: ['gemini-2.5-flash'] });
+      } catch (geminiError) {
+        console.warn('⚠️ 맞춤 배치 Gemini 실패:', (geminiError as Error).message);
       }
     }
 
@@ -867,36 +868,36 @@ ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${for
       let response = '';
       let parsed: any = null;
 
-      // Gemini 시도 (페르소나·고민 분석 필드가 늘어 출력 한도를 3072로)
-      if (this.gemini) {
+      // Claude 시도 (페르소나·고민 분석 필드가 늘어 출력 한도를 3072로)
+      if (this.claude) {
         try {
-          response = await this.tryGeminiWithFallback(prompt, 3072, { jsonMode: true });
-          // 응답에 사용자 고민·이전 질문이 담기므로 본문은 남기지 않는다
-          console.log(`📋 Step 1 Gemini 응답 길이: ${response.length}자`);
-          parsed = this.parseStep1Json(response);
-        } catch (geminiError) {
-          console.warn('⚠️ Step 1 Gemini 실패:', (geminiError as Error).message);
-        }
-      }
-
-      // Gemini 실패 or 미설정 → Claude fallback
-      if (!parsed && this.claude) {
-        try {
-          console.log('🔄 Step 1 Claude fallback 시도...');
           const message = await this.claude.messages.create({
             model: 'claude-sonnet-4-5-20250929',
             max_tokens: 3072,
             messages: [{ role: 'user', content: prompt }]
           });
           response = message.content[0].type === 'text' ? message.content[0].text : '';
+          // 응답에 사용자 고민·이전 질문이 담기므로 본문은 남기지 않는다
           console.log(`📋 Step 1 Claude 응답 길이: ${response.length}자`);
           parsed = this.parseStep1Json(response);
         } catch (claudeError) {
-          console.warn('⚠️ Step 1 Claude도 실패:', (claudeError as Error).message);
+          console.warn('⚠️ Step 1 Claude 실패:', (claudeError as Error).message);
         }
       }
 
-      if (!parsed) throw new Error('Step 1: Gemini와 Claude 모두 실패');
+      // Claude 실패 or 미설정 → Gemini fallback
+      if (!parsed && this.gemini) {
+        try {
+          console.log('🔄 Step 1 Gemini fallback 시도...');
+          response = await this.tryGeminiWithFallback(prompt, 3072, { jsonMode: true });
+          console.log(`📋 Step 1 Gemini 응답 길이: ${response.length}자`);
+          parsed = this.parseStep1Json(response);
+        } catch (geminiError) {
+          console.warn('⚠️ Step 1 Gemini도 실패:', (geminiError as Error).message);
+        }
+      }
+
+      if (!parsed) throw new Error('Step 1: Claude와 Gemini 모두 실패');
 
       // 평탄화된 응답을 원래 구조로 변환
       const keySalNames = (parsed.keySalNames || '').split(',').map((s: string) => s.trim()).filter(Boolean);
@@ -1408,23 +1409,27 @@ ${easyCardTemplate}
     }
   }
 
-  // 긴 해석 요청: Gemini 먼저, 실패하면 Claude
+  // 긴 해석 요청: Claude 먼저, 실패하면 Gemini
   private async requestLongReading(prompt: string, maxTokens: number, label: string): Promise<string> {
     let response = '';
-    if (this.gemini) {
+    if (this.claude) {
       try {
-        response = await this.tryGeminiWithFallback(prompt, maxTokens, { thinkingBudget: GEMINI_LONG_READING_THINKING_BUDGET });
-      } catch (geminiError) {
-        console.warn(`⚠️ ${label} Gemini 실패, Claude fallback:`, (geminiError as Error).message);
+        const message = await this.claude.messages.create({
+          model: 'claude-sonnet-4-5-20250929',
+          max_tokens: maxTokens,
+          messages: [{ role: 'user', content: prompt }]
+        });
+        // 한도에서 잘린 JSON은 파싱이 안 되니 실패로 보고 Gemini로 넘긴다
+        if (message.stop_reason === 'max_tokens') throw new Error('Claude 응답이 한도에서 잘림');
+        response = message.content[0].type === 'text' ? message.content[0].text : '';
+      } catch (claudeError) {
+        // Gemini가 없으면 넘길 곳이 없으니 그대로 올린다
+        if (!this.gemini) throw claudeError;
+        console.warn(`⚠️ ${label} Claude 실패, Gemini fallback:`, (claudeError as Error).message);
       }
     }
-    if (!response && this.claude) {
-      const message = await this.claude.messages.create({
-        model: 'claude-sonnet-4-5-20250929',
-        max_tokens: maxTokens,
-        messages: [{ role: 'user', content: prompt }]
-      });
-      response = message.content[0].type === 'text' ? message.content[0].text : '';
+    if (!response && this.gemini) {
+      response = await this.tryGeminiWithFallback(prompt, maxTokens, { thinkingBudget: GEMINI_LONG_READING_THINKING_BUDGET });
     }
     if (!response) {
       throw new Error('AI 서비스를 사용할 수 없습니다.');
@@ -2020,23 +2025,29 @@ ${params.advice}
 - 대본 글만 쓰세요. 제목, 따옴표, 설명, 글자 수 표시는 붙이지 마세요.`;
 
     const request = async (): Promise<string> => {
+      // Claude 먼저, 실패하면 Gemini
+      if (this.claude) {
+        try {
+          const message = await this.claude.messages.create(
+            { model: 'claude-sonnet-4-5-20250929', max_tokens: 1500, messages: [{ role: 'user', content: prompt }] },
+            { timeout: 30_000, maxRetries: 1 }
+          );
+          const text = message.content[0].type === 'text' ? message.content[0].text : '';
+          if (text) return text;
+        } catch (claudeError) {
+          if (!this.gemini) throw claudeError;
+          console.warn('⚠️ 음성 대본 Claude 실패, Gemini fallback:', (claudeError as Error).message);
+        }
+      }
       if (this.gemini) {
         try {
           // 짧은 글이라 flash 하나로 충분. 비싼 모델로 넘어가지 않게 고정한다
           return await this.tryGeminiWithFallback(prompt, 1500, { models: ['gemini-2.5-flash'] });
         } catch (geminiError) {
           const message = (geminiError as Error).message;
-          // 안전 필터에 걸린 요청은 다른 모델로 넘기지 않는다(일부러 막히게 해 비싼 경로를 타는 것 방지)
           if (/safety|blocked/i.test(message)) throw new Error('음성 대본 요청이 안전 필터에 걸렸습니다.');
-          console.warn('⚠️ 음성 대본 Gemini 실패, Claude fallback:', message);
+          throw geminiError;
         }
-      }
-      if (this.claude) {
-        const message = await this.claude.messages.create(
-          { model: 'claude-sonnet-4-5-20250929', max_tokens: 1500, messages: [{ role: 'user', content: prompt }] },
-          { timeout: 30_000, maxRetries: 1 }
-        );
-        return message.content[0].type === 'text' ? message.content[0].text : '';
       }
       throw new Error('AI 서비스를 사용할 수 없습니다.');
     };
