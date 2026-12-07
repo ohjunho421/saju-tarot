@@ -22,14 +22,13 @@ export default function ChatBot({ reading }: ChatBotProps) {
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesBoxRef = useRef<HTMLDivElement>(null);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
+  // 새 메시지가 오면 채팅 상자 안에서만 맨 아래로 내린다.
+  // scrollIntoView는 페이지 전체까지 끌어내려, 결과 화면이 열리자마자 맨 아래 채팅창이 보였다
   useEffect(() => {
-    scrollToBottom();
+    const box = messagesBoxRef.current;
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -101,7 +100,7 @@ export default function ChatBot({ reading }: ChatBotProps) {
       </div>
 
       {/* 채팅 메시지 영역 */}
-      <div className="bg-black/20 rounded-lg p-4 mb-4 h-96 overflow-y-auto">
+      <div ref={messagesBoxRef} className="bg-black/20 rounded-lg p-4 mb-4 h-96 overflow-y-auto">
         <div className="space-y-4">
           {messages.map((message, index) => (
             <div
@@ -137,8 +136,6 @@ export default function ChatBot({ reading }: ChatBotProps) {
               </div>
             </div>
           )}
-          
-          <div ref={messagesEndRef} />
         </div>
       </div>
 

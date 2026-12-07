@@ -1,7 +1,7 @@
 ---
 feature: 타로 리딩
 status: active
-last_modified: 2026-11-29
+last_modified: 2026-12-07
 files:
   - server/src/services/tarot.service.ts
   - server/src/models/tarot.model.ts
@@ -13,6 +13,7 @@ files:
   - client/src/components/CardSelection.tsx
   - client/src/components/cardSelectionConfig.ts
   - client/src/pages/ReadingPage.tsx
+  - client/src/services/pendingReading.ts
   - client/src/components/CustomSpreadBuilder.tsx
   - server/src/utils/custom-spread.ts
 tags: [타로, 카드, 스프레드, 리딩, 정방향, 역방향]
@@ -54,6 +55,15 @@ tags: [타로, 카드, 스프레드, 리딩, 정방향, 역방향]
 - 서버가 생성·리딩 요청 양쪽에서 utils/custom-spread.ts의 sanitizeCustomPositions로 다시 검증한다(길이·중복·"조언 카드" 이름 치환).
 - 고정 스프레드 10종과 자동 추천은 그대로이며, 맞춤 배치는 선택 옵션이다.
 
+## 해석 대기와 복구 (2026-12-07~)
+
+- 카드를 다 고르면 `pendingReading`(요청 시각·질문·스프레드)을 localStorage에 남기고 해석을 요청한다(`services/pendingReading.ts`).
+- 서버는 클라이언트 연결이 끊겨도 해석을 끝까지 하고 DB에 저장한다. 그래서 응답을 못 받으면(다른 앱 전환·화면 꺼짐) 실패로 끝내지 않고, 4초마다 최신 리딩을 확인해 시각·질문·스프레드가 맞으면 그 결과를 보여준다. 다른 앱에서 돌아오는 순간에도 바로 확인한다.
+- 기다리는 시간은 요청부터 6분(`RECOVERY_WINDOW_MS`). 지나면 "연결이 끊어졌습니다" 안내.
+- 서버가 안내 문구와 함께 실패를 알려 오면(4xx, 500 해석 실패 후 환불) 기다리지 않고 바로 안내한다.
+- 기다리는 중 브라우저가 페이지를 다시 열면 홈이 아니라 리딩 화면에서 이어서 기다린다(`App.tsx` initialStep).
+- 원래 요청과 복구 확인이 둘 다 성공해도 결과는 한 번만 넘긴다.
+
 ## 변경 이력
 
 | 날짜 | 변경 내용 | 수정 파일 | 이유 |
@@ -69,3 +79,4 @@ tags: [타로, 카드, 스프레드, 리딩, 정방향, 역방향]
 | 2026-11-05 | 역방향을 뽑는 순간이 아니라 덱을 섞을 때 자리마다 정해 두고(30%), 뽑은 자리의 방향을 그대로 씀. 확률은 같음 | CardSelection.tsx | 실제 타로처럼 섞을 때 방향도 섞여 있어야 한다는 요청 |
 | 2026-11-05 | 섞을 때 "역방향 비율"을 먼저 뽑던 단계를 제거. 섞는 동안 카드 한 장 한 장이 독립적으로 뒤집히거나 안 뒤집히는 것(50%)만 남김. 덱 배열·방향은 섞을 때 전부 확정되고 뽑기는 그 자리 정보를 읽기만 함 | CardSelection.tsx | 비율 개념은 실제 타로에 없다는 피드백 |
 | 2026-11-29 | 내일의 운세(`tomorrow-fortune`) 추가: 총운·금전운·연애운 3장, 해석 날짜·절기만 내일(한국 시간). 스프레드 목록에서 오늘의 운세·내일의 운세를 맨 앞(넓은 화면 첫 줄)으로 이동. 내일의 운세를 고르고 질문을 비우면 "내일의 운세를 봐주세요"로 내일의 운세를 봄(그 외 빈 질문은 기존대로 오늘의 운세). "내일 운세"처럼 짧은 질문도 내일의 운세로 연결. 결과 제목 "🌙 내일의 운세 + 내일 날짜" | tarot.model.ts, TarotReading.tsx, cardSelectionConfig.ts, IntegratedResult.tsx, HistoryPage.tsx, PolicyPage.tsx, types/index.ts | 오늘의 운세를 위로 올리고 내일의 운세도 만들어 달라는 요청 |
+| 2026-12-07 | 리딩 중 다른 앱에 다녀와도 끊기지 않게: 응답을 못 받으면 저장된 결과를 3초 뒤 1회만 찾던 것을 요청부터 6분 동안 4초마다 확인으로 변경, 앱 복귀 즉시 확인, 페이지가 다시 열리면 리딩 화면에서 이어서 대기, 결과 중복 전달 방지. 서버가 안내 문구와 함께 500을 보내면(해석 실패·환불) 바로 그 안내를 표시. 대기 화면 안내 문구 "다른 앱에 다녀오거나 화면이 꺼져도 결과는 자동으로 이어집니다" | ReadingPage.tsx, services/pendingReading.ts(신규), services/api.ts, App.tsx | 모바일에서 앱 전환 후 리딩이 끊긴다는 제보 |
