@@ -13,6 +13,7 @@ import LegalPage from './pages/LegalPage';
 import { PRIVACY, TERMS } from './data/legal';
 import ChargeModal, { confirmPayment } from './components/ChargeModal';
 import { authApi, type SocialSignupProfile } from './services/api';
+import { loadPendingReading } from './services/pendingReading';
 import { takeSocialRedirect, socialErrorMessage, type SocialProvider } from './services/kakaoRedirect';
 import { formatPoints, usePointsStore } from './stores/points';
 import { BUSINESS_LINES } from './data/business';
@@ -24,7 +25,11 @@ type Step = 'home' | 'reading' | 'result' | 'mypage' | 'history' | 'kakaoSignup'
 // — 가입 창의 새 탭 링크와 결제사 심사 때 안내할 주소로 쓴다
 function initialStep(): Step {
   const page = new URLSearchParams(window.location.search).get('page');
-  return page === 'terms' || page === 'privacy' || page === 'policy' ? page : 'home';
+  if (page === 'terms' || page === 'privacy' || page === 'policy') return page;
+  // 리딩을 기다리던 중 페이지가 다시 열렸으면(다른 앱에 다녀오는 사이 브라우저가 새로 고친 경우 등)
+  // 리딩 화면에서 서버에 저장된 결과를 이어서 찾는다
+  if (localStorage.getItem('token') && loadPendingReading()) return 'reading';
+  return 'home';
 }
 
 function App() {

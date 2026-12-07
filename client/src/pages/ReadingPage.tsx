@@ -5,8 +5,34 @@ import SajuResult from '../components/SajuResult';
 import TarotReading from '../components/TarotReading';
 import CardSelection from '../components/CardSelection';
 import { sajuApi, authApi, aiApi, ReadingRejectedError, InsufficientPointsError } from '../services/api';
+import { clearPendingReading, loadPendingReading, savePendingReading, type PendingReading } from '../services/pendingReading';
 import { formatPoints, readingPrice, usePointsStore } from '../stores/points';
 import { Loader2 } from 'lucide-react';
+
+// 응답을 못 받았을 때 서버에 결과가 저장됐는지 확인하는 간격과, 확인 한 번을 기다리는 시간
+const RECOVERY_POLL_MS = 4000;
+const RECOVERY_CHECK_TIMEOUT_MS = 15_000;
+const DISCONNECTED_MESSAGE = '타로 리딩 중 연결이 끊어졌습니다. 다시 시도해주세요.';
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// 다른 앱에 다녀오는 사이 멈춘 요청이 영영 끝나지 않아도 확인이 멈추지 않게 한다
+const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+  Promise.race([promise, wait(ms).then((): never => { throw new Error('확인 시간 초과'); })]);
+
+// 서버에 저장된 최신 리딩이 이번 요청의 결과면 가져온다
+async function findSavedReading(pending: PendingReading): Promise<IntegratedReading | null> {
+  const result = await aiApi.getMyReadings(1, 1);
+  const latest = result?.readings?.[0];
+  if (!latest) return null;
+  const readingTime = new Date(latest.createdAt).getTime();
+  // 요청 시점 이후에 생성된 리딩이며 질문/스프레드가 일치해야 한다
+  const matches =
+    readingTime >= pending.timestamp - 5000 &&
+    latest.spreadType === pending.spreadType &&
+    (latest.question === pending.question || (!latest.question && !pending.question));
+  return matches ? aiApi.getReadingById(latest.id) : null;
+}
 
 interface ReadingPageProps {
   onComplete: (reading: IntegratedReading) => void;
@@ -23,8 +49,20 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
   const [partnerMbti, setPartnerMbti] = useState<string | undefined>(undefined);
   const [customPositions, setCustomPositions] = useState<CustomPosition[] | undefined>(undefined);
   const [loading, setLoading] = useState(false);
+  // 카드 해석을 기다리는 중 (사주 분석 로딩과 문구를 구분)
+  const [interpreting, setInterpreting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 결과를 아직 화면에 넘기지 않은 리딩이 있음
   const pendingReadingRef = useRef(false);
+  const pollingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // AI 해석 중 화면 잠금 방지 (Wake Lock API)
   useEffect(() => {
@@ -38,73 +76,70 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
     };
   }, [loading]);
 
-  // 화면 복귀 시 진행 중이던 리딩 결과 복구
-  const recoverPendingReading = useCallback(async () => {
-    const pending = localStorage.getItem('pendingReading');
-    if (!pending) return;
-
-    try {
-      const { timestamp, question: pendingQ, spreadType: pendingST } = JSON.parse(pending);
-      // 5분 이내 요청만 복구 시도
-      if (Date.now() - timestamp > 5 * 60 * 1000) {
-        localStorage.removeItem('pendingReading');
-        return;
-      }
-
-      // 서버에서 최신 리딩 조회
-      const result = await aiApi.getMyReadings(1, 1);
-      if (result?.readings?.length > 0) {
-        const latest = result.readings[0];
-        const readingTime = new Date(latest.createdAt).getTime();
-        // 요청 시점 이후에 생성된 리딩이며 질문/스프레드가 일치하면 복구
-        if (
-          readingTime >= timestamp - 5000 &&
-          latest.spreadType === pendingST &&
-          (latest.question === pendingQ || (!latest.question && !pendingQ))
-        ) {
-          localStorage.removeItem('pendingReading');
-          // 전체 리딩 상세 조회
-          const fullReading = await aiApi.getReadingById(latest.id);
-          if (fullReading) {
-            setLoading(false);
-            pendingReadingRef.current = false;
-            onComplete(fullReading);
-            return;
-          }
-        }
-      }
-    } catch (err) {
-      console.error('리딩 복구 실패:', err);
-    }
+  // 결과는 한 번만 넘긴다 — 원래 요청과 복구 확인이 둘 다 성공해도 한 번
+  const finishReading = useCallback((reading: IntegratedReading) => {
+    if (!pendingReadingRef.current) return;
+    pendingReadingRef.current = false;
+    clearPendingReading();
+    onComplete(reading);
   }, [onComplete]);
 
+  const failReading = useCallback((message: string) => {
+    if (!pendingReadingRef.current) return;
+    pendingReadingRef.current = false;
+    clearPendingReading();
+    setError(message);
+    setInterpreting(false);
+    setLoading(false);
+  }, []);
+
+  // 다른 앱으로 가거나 화면이 꺼져 응답을 못 받아도 서버는 해석을 끝까지 하고 저장한다.
+  // 저장될 때까지 몇 초마다 확인하고, 기다릴 시간이 지나면(기록이 사라지면) 실패로 끝낸다
+  const waitForSavedReading = useCallback(async () => {
+    if (pollingRef.current) return;
+    pollingRef.current = true;
+    try {
+      while (pendingReadingRef.current && mountedRef.current) {
+        const pending = loadPendingReading();
+        if (!pending) {
+          failReading(DISCONNECTED_MESSAGE);
+          return;
+        }
+        try {
+          const saved = await withTimeout(findSavedReading(pending), RECOVERY_CHECK_TIMEOUT_MS);
+          if (saved && mountedRef.current) {
+            finishReading(saved);
+            return;
+          }
+        } catch {
+          // 연결이 아직 돌아오지 않았으면 다음 확인에서 다시 본다
+        }
+        await wait(RECOVERY_POLL_MS);
+      }
+    } finally {
+      pollingRef.current = false;
+    }
+  }, [failReading, finishReading]);
+
+  // 다른 앱에서 돌아오면 원래 요청이 끊겼어도 저장된 결과를 바로 확인한다
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && pendingReadingRef.current) {
-        // 화면 복귀 후 잠시 대기 (서버가 처리 완료할 시간)
-        setTimeout(() => recoverPendingReading(), 2000);
+        void waitForSavedReading();
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [recoverPendingReading]);
+  }, [waitForSavedReading]);
 
-  // 앱 로드 시 이전에 완료되지 못한 리딩 복구 시도
+  // 페이지가 새로 열렸을 때(다른 앱에 다녀오는 사이 브라우저가 페이지를 다시 연 경우 등) 기다리던 리딩을 이어서 찾는다
   useEffect(() => {
-    const pending = localStorage.getItem('pendingReading');
-    if (pending) {
-      setLoading(true);
-      pendingReadingRef.current = true;
-      recoverPendingReading().then(() => {
-        if (pendingReadingRef.current) {
-          // 복구 실패 - pending 정리하고 정상 플로우로
-          localStorage.removeItem('pendingReading');
-          pendingReadingRef.current = false;
-          setLoading(false);
-        }
-      });
-    }
-  }, [recoverPendingReading]);
+    if (!loadPendingReading()) return;
+    pendingReadingRef.current = true;
+    setInterpreting(true);
+    setLoading(true);
+    void waitForSavedReading();
+  }, [waitForSavedReading]);
 
   // 로그인한 사용자 정보 자동 로드
   useEffect(() => {
@@ -181,15 +216,16 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
 
     // 사용자가 카드를 모두 선택 완료 - 이제 AI 해석 시작
     setLoading(true);
+    setInterpreting(true);
     setError(null);
     pendingReadingRef.current = true;
 
-    // 화면 꺼짐 대비: 진행 중인 리딩 정보를 localStorage에 저장
-    localStorage.setItem('pendingReading', JSON.stringify({
+    // 다른 앱 전환·화면 꺼짐 대비: 진행 중인 리딩 정보를 localStorage에 저장
+    savePendingReading({
       timestamp: Date.now(),
       question,
       spreadType: selectedSpread,
-    }));
+    });
 
     try {
       // 사주 분석과 조언 카드 포함 여부를 함께 전달 (역방향 정보 포함)
@@ -204,61 +240,46 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
         customPositions
       );
 
-      // 정상 완료 - pending 정리
-      localStorage.removeItem('pendingReading');
-      pendingReadingRef.current = false;
-      onComplete(reading);
+      // 정상 완료 (복구 확인이 먼저 결과를 넘겼으면 건너뜀)
+      finishReading(reading);
     } catch (err) {
-      // 서버가 거절한 요청(호출 한도, 잘못된 질문 등)은 복구할 리딩이 없으니 안내를 바로 보여준다
+      // 서버가 거절하거나 실패를 알려 온 요청(호출 한도, 잘못된 질문, 해석 실패 후 환불 등)은
+      // 저장된 리딩이 없으니 안내를 바로 보여준다
       if (err instanceof ReadingRejectedError) {
-        localStorage.removeItem('pendingReading');
+        clearPendingReading();
         pendingReadingRef.current = false;
         if (err instanceof InsufficientPointsError) {
           usePointsStore.getState().setPoints(err.balance);
           usePointsStore.getState().openCharge(err.message);
         }
         setError(err.message);
+        setInterpreting(false);
         setLoading(false);
         return;
       }
-      // 네트워크 에러(화면 꺼짐으로 인한)인 경우 복구 시도
-      if (pendingReadingRef.current) {
-        // 3초 후 서버에서 결과 복구 시도
-        setTimeout(async () => {
-          try {
-            await recoverPendingReading();
-          } catch {
-            // 복구 실패 시 에러 표시
-          }
-          if (pendingReadingRef.current) {
-            pendingReadingRef.current = false;
-            setError('타로 리딩 중 연결이 끊어졌습니다. 다시 시도해주세요.');
-            setLoading(false);
-          }
-        }, 3000);
-        return;
-      }
-      setError(err instanceof Error ? err.message : '타로 리딩 중 오류가 발생했습니다.');
-      setLoading(false);
+      // 복구 확인이 이미 결과를 넘겼거나 실패를 알렸다
+      if (!pendingReadingRef.current) return;
+      // 응답을 못 받음(다른 앱 전환·화면 꺼짐으로 연결이 끊김 등) — 서버는 계속 해석해 저장하므로 저장될 때까지 기다린다
+      void waitForSavedReading();
     }
   };
 
   if (loading) {
-    const loadingMessage = step === 'birth' 
-      ? '사주를 분석하고 있습니다...' 
-      : '✨ 선택하신 카드를 해석하고 있습니다...';
-    
-    const subMessage = step === 'birth'
-      ? '잠시만 기다려주세요'
-      : 'AI가 선택한 카드의 의미를 깊이 분석하고 있습니다';
-    
+    const loadingMessage = interpreting
+      ? '✨ 선택하신 카드를 해석하고 있습니다...'
+      : '사주를 분석하고 있습니다...';
+
+    const subMessage = interpreting
+      ? 'AI가 선택한 카드의 의미를 깊이 분석하고 있습니다'
+      : '잠시만 기다려주세요';
+
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <Loader2 className="w-16 h-16 text-primary-400 animate-spin mb-4" />
         <p className="text-xl text-white/80">{loadingMessage}</p>
         <p className="text-white/60 mt-2">{subMessage}</p>
-        {step !== 'birth' && (
-          <p className="text-white/40 text-sm mt-4">화면이 꺼져도 결과는 자동으로 복구됩니다</p>
+        {interpreting && (
+          <p className="text-white/40 text-sm mt-4">다른 앱에 다녀오거나 화면이 꺼져도 결과는 자동으로 이어집니다</p>
         )}
       </div>
     );

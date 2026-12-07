@@ -1,7 +1,7 @@
 ---
 feature: 챗봇
 status: active
-last_modified: 2026-05-25
+last_modified: 2026-12-07
 files:
   - server/src/controllers/chat.controller.ts
   - client/src/components/ChatBot.tsx
@@ -36,3 +36,4 @@ tags: [챗봇, 채팅, 대화, AI, 리딩, 후속질문]
 | 날짜 | 변경 내용 | 수정 파일 | 이유 |
 |------|-----------|-----------|------|
 | 2026-05-25 | 초기 문서화 | - | harness-init |
+| 2026-12-07 | 새 메시지 자동 스크롤을 `scrollIntoView`에서 채팅 상자 `scrollTo`로 변경 — 채팅 상자 안에서만 움직임 | ChatBot.tsx | 리딩이 끝나면 결과 화면이 맨 아래 채팅창에서 열리던 문제 |

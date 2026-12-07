@@ -47,7 +47,8 @@ const readBlobError = async (error: unknown): Promise<string | undefined> => {
   }
 };
 
-// 서버가 리딩 요청을 거절함(4xx: 호출 한도, 잘못된 질문 등). 저장된 리딩이 없어 복구할 것도 없다
+// 서버가 리딩 요청을 거절하거나 실패를 알려 옴(4xx: 호출 한도, 잘못된 질문 등 / 500: 해석 실패 후 환불).
+// 저장된 리딩이 없어 복구할 것도 없다
 export class ReadingRejectedError extends Error {}
 
 // 포인트가 모자라 리딩을 시작하지 못함 (402). 화면이 충전 창을 연다
@@ -217,7 +218,8 @@ export const aiApi = {
       partnerMbti,
       customPositions,
     }).catch((error: unknown) => {
-      // 서버가 거절했으면 안내 문구를 그대로 보여준다. 5xx·네트워크 오류는 그대로 던져 화면 꺼짐 복구가 처리하게 둔다
+      // 서버가 거절·실패 안내를 보냈으면 그 문구를 그대로 보여준다.
+      // 안내 없는 응답(중간 프록시 오류)·네트워크 오류는 그대로 던져, 저장된 결과를 찾는 복구가 처리하게 둔다
       if (axios.isAxiosError(error)) {
         const status = error.response?.status ?? 0;
         const message = error.response?.data?.error;
@@ -225,7 +227,7 @@ export const aiApi = {
           const { required, balance } = error.response?.data ?? {};
           throw new InsufficientPointsError(message, Number(required) || 0, Number(balance) || 0);
         }
-        if (status >= 400 && status < 500 && typeof message === 'string') throw new ReadingRejectedError(message);
+        if (status >= 400 && typeof message === 'string') throw new ReadingRejectedError(message);
       }
       throw error;
     });
