@@ -81,6 +81,13 @@ const GEMINI_DEFAULT_THINKING_BUDGET = 1024;
 // 긴 본 해석용. 기존 동적 thinking 실측치(약 2,700토큰)보다 여유 있게
 const GEMINI_LONG_READING_THINKING_BUDGET = 4096;
 
+// 리딩 본문(Step 1 분석·Step 2 긴 해석)은 글 품질이 중요해 Opus 5.5로 쓴다.
+// 스프레드 추천·맞춤 배치·음성 대본·챗봇은 Sonnet 4.5 그대로
+const CLAUDE_READING_MODEL = 'claude-opus-5-5';
+// Opus 5.5는 생각 단계를 끌 수 없고 출력 한도를 생각과 함께 쓴다. 본문이 잘리지 않게 여유를 더한다
+// (실제로 쓴 토큰만 과금. 가장 큰 리딩 10000 + 8000도 SDK가 스트리밍을 요구하는 기준 아래)
+const CLAUDE_READING_THINKING_HEADROOM = 8000;
+
 const EASY_TONES: EasyTone[] = ['good', 'neutral', 'caution'];
 const EASY_SIGNALS: EasySignal[] = ['go', 'wait', 'caution'];
 
@@ -871,12 +878,7 @@ ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${for
       // Claude 시도 (페르소나·고민 분석 필드가 늘어 출력 한도를 3072로)
       if (this.claude) {
         try {
-          const message = await this.claude.messages.create({
-            model: 'claude-sonnet-4-5-20250929',
-            max_tokens: 3072,
-            messages: [{ role: 'user', content: prompt }]
-          });
-          response = message.content[0].type === 'text' ? message.content[0].text : '';
+          response = await this.askClaudeForReading(prompt, 3072);
           // 응답에 사용자 고민·이전 질문이 담기므로 본문은 남기지 않는다
           console.log(`📋 Step 1 Claude 응답 길이: ${response.length}자`);
           parsed = this.parseStep1Json(response);
@@ -1409,19 +1411,30 @@ ${easyCardTemplate}
     }
   }
 
+  // 리딩 본문용 Claude 호출. 생각 블록이 글보다 먼저 올 수 있어 글 블록만 모은다.
+  // 답을 거절했거나 한도에서 잘렸으면 실패로 던져 호출한 쪽이 Gemini로 넘기게 한다
+  private async askClaudeForReading(prompt: string, maxTokens: number): Promise<string> {
+    if (!this.claude) throw new Error('Claude 미설정');
+    const message = await this.claude.messages.create({
+      model: CLAUDE_READING_MODEL,
+      max_tokens: maxTokens + CLAUDE_READING_THINKING_HEADROOM,
+      messages: [{ role: 'user', content: prompt }]
+    });
+    if (message.stop_reason === 'refusal') throw new Error('Claude가 답하지 않음');
+    if (message.stop_reason === 'max_tokens') throw new Error('Claude 응답이 한도에서 잘림');
+    return message.content
+      .filter((block): block is Anthropic.TextBlock => block.type === 'text')
+      .map((block) => block.text)
+      .join('');
+  }
+
   // 긴 해석 요청: Claude 먼저, 실패하면 Gemini
   private async requestLongReading(prompt: string, maxTokens: number, label: string): Promise<string> {
     let response = '';
     if (this.claude) {
       try {
-        const message = await this.claude.messages.create({
-          model: 'claude-sonnet-4-5-20250929',
-          max_tokens: maxTokens,
-          messages: [{ role: 'user', content: prompt }]
-        });
         // 한도에서 잘린 JSON은 파싱이 안 되니 실패로 보고 Gemini로 넘긴다
-        if (message.stop_reason === 'max_tokens') throw new Error('Claude 응답이 한도에서 잘림');
-        response = message.content[0].type === 'text' ? message.content[0].text : '';
+        response = await this.askClaudeForReading(prompt, maxTokens);
       } catch (claudeError) {
         // Gemini가 없으면 넘길 곳이 없으니 그대로 올린다
         if (!this.gemini) throw claudeError;
