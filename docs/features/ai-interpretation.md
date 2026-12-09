@@ -1,7 +1,7 @@
 ---
 feature: AI 해석
 status: active
-last_modified: 2026-12-02
+last_modified: 2026-12-09
 files:
   - server/src/services/ai.service.ts
   - server/src/data/day-master-traits.ts
@@ -27,7 +27,7 @@ tags: [AI, Gemini, Claude, 해석, 스프레드, 프롬프트]
 
 ## 설명
 
-Gemini(primary)와 Claude(fallback) 두 AI를 사용해 타로 카드를 해석하는 기능.
+Claude(먼저 호출)와 Gemini(Claude 실패 시) 두 AI를 사용해 타로 카드를 해석하는 기능.
 사주 분석 결과와 타로 카드를 통합하여 개인화된 해석을 생성한다.
 
 ## 핵심 로직
@@ -38,6 +38,9 @@ Gemini(primary)와 Claude(fallback) 두 AI를 사용해 타로 카드를 해석�
 - `analyzeElementalConnection()` — 일간 오행과 카드 오행의 상생상극 분석
 - Gemini 모델: `gemini-2.5-flash` (primary), `gemini-2.5-pro` (fallback)
 - Claude: `CLAUDE_API_KEY` 또는 `ANTHROPIC_API_KEY` 환경변수 지원
+- Claude 모델: 리딩 본문(Step 1 분석·Step 2 긴 해석)은 `claude-opus-5-5`(`askClaudeForReading`), 스프레드 추천·맞춤 배치·음성 대본·챗봇은 `claude-sonnet-4-5-20250929`
+  - Opus 5.5는 생각 단계를 끌 수 없어 응답 첫 블록이 생각 블록일 수 있다 → 글(text) 블록만 모은다. 출력 한도도 생각과 함께 써서 본문 한도에 8000을 더한다(쓴 만큼만 과금)
+  - Opus 5.5에 `temperature`·`budget_tokens`를 보내면 400. 거절(`refusal`)·한도 잘림은 실패로 보고 Gemini로 넘긴다
 
 ## 주의사항
 
@@ -111,3 +114,4 @@ Gemini(primary)와 Claude(fallback) 두 AI를 사용해 타로 카드를 해석�
 | 2026-11-19 | 리딩을 상담사 목소리로 듣기 추가. 리딩을 1분 내외의 말하는 대본으로 다시 쓰고(generateVoiceScript) Fish Audio 무료 모델로 mp3를 만들어 결과·기록 화면에서 재생. 보안 리뷰 반영: 리딩 자료 블록·카드 이름 검사로 프롬프트 주입 차단, 이름 제외, 하루 전체 상한·동시 3개·다시 듣기 제한, 전체 마감·응답 크기 상한, 화면 이탈 시 요청 취소. 운영 키로 대본·음성 생성과 주입 시도 확인(308자 대본, 합성 25초) | ai.service.ts, fish-tts.service.ts, reading-voice.controller.ts, ai-interpretation.routes.ts, ReadingVoicePlayer.tsx, IntegratedResult.tsx, HistoryPage.tsx, api.ts | 리딩을 실제 상담사처럼 쉽게 이야기해 주는 음성으로 듣고 싶다는 요청 |
 | 2026-11-29 | 내일의 운세: `DateHelper.getCurrentDateContext(1)`로 날짜·요일·절기·계절을 내일 기준으로 넘기고, 오늘의 운세 프롬프트를 `fortuneDay`(오늘/내일)로 공용화(오늘의 운세 문구는 사실상 같음). 스프레드 추천 프롬프트·허용값·규칙 기반 추천("내일" 포함 운세 질문)에 tomorrow-fortune 추가, 이전 리딩 재료에서 내일의 운세도 제외. 로컬에 AI 키가 없어 실제 생성 출력은 확인 못 함(날짜 계산·요금만 실행 확인) | ai.service.ts, date-helper.ts, ai-interpretation.controller.ts | 내일의 운세 추가 요청 |
 | 2026-12-02 | AI 호출 순서를 Claude 먼저, 실패하면 Gemini로 변경(맞춤 배치·Step 1 분석·긴 해석·음성 대본). 긴 해석은 Claude 응답이 한도에서 잘리면 Gemini로 넘김. 저장되는 aiProvider도 Claude 키가 있으면 claude | ai.service.ts, ai-interpretation.controller.ts | Gemini 비용 절감 |
+| 2026-12-09 | 리딩 본문(Step 1 분석·Step 2 긴 해석)의 Claude 모델을 Sonnet 4.5 → Opus 5.5로. 공용 호출 `askClaudeForReading`: 글 블록만 모음(생각 블록이 먼저 올 수 있음), 출력 한도 +8000, 거절·잘림은 Gemini로. 스프레드 추천·맞춤 배치·음성 대본·챗봇은 Sonnet 4.5 그대로. 로컬 키가 무효(401)라 실제 호출 확인은 배포 후 운영 로그로 | ai.service.ts | 리딩 글 품질이 아쉬워 모델을 올려 달라는 요청 |
