@@ -96,7 +96,7 @@ cd server && npm start        # prisma migrate deploy + node dist/index.js
 |------|------|
 | 프론트엔드 | React 19, TypeScript 5.9, Vite (rolldown), Tailwind CSS 3, shadcn/ui, Zustand, Framer Motion |
 | 백엔드 | Express 4, TypeScript, Prisma (PostgreSQL) |
-| AI | Anthropic Claude (리딩 본문 Opus 5.5, 추천·배치·음성 대본·챗봇 Sonnet 4.5, 먼저 호출) → 실패 시 Google Gemini (gemini-2.5-flash/pro), Fish Audio (음성 합성, s2.1-pro-free) |
+| AI | Anthropic Claude (리딩 본문 Opus 5.5, 추천·배치·음성 대본·챗봇 Sonnet 5.5, 먼저 호출) → 실패 시 Google Gemini (gemini-2.5-flash/pro), Fish Audio (음성 합성, s2.1-pro-free) |
 | 인증 | JWT (jsonwebtoken), bcryptjs, 카카오·구글 로그인 (REST/OAuth 2.0) |
 | 배포 | Railway (Docker, API + 화면) / Vercel (화면, 병행) |
 

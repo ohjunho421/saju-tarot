@@ -1,7 +1,7 @@
 ---
 feature: 챗봇
 status: active
-last_modified: 2026-12-07
+last_modified: 2026-12-10
 files:
   - server/src/controllers/chat.controller.ts
   - client/src/components/ChatBot.tsx
@@ -37,3 +37,4 @@ tags: [챗봇, 채팅, 대화, AI, 리딩, 후속질문]
 |------|-----------|-----------|------|
 | 2026-05-25 | 초기 문서화 | - | harness-init |
 | 2026-12-07 | 새 메시지 자동 스크롤을 `scrollIntoView`에서 채팅 상자 `scrollTo`로 변경 — 채팅 상자 안에서만 움직임 | ChatBot.tsx | 리딩이 끝나면 결과 화면이 맨 아래 채팅창에서 열리던 문제 |
+| 2026-12-10 | 챗봇 Claude 모델을 종료된 `claude-sonnet-4-5-20250929` → `claude-sonnet-5-5`로(ai.service.ts `askClaude`). 11/30 이후 챗봇은 매번 Claude 404 → Gemini였고, Gemini 503이면 답을 못 줬다 | ai.service.ts | 모델 종료 |

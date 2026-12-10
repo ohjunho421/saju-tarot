@@ -1,7 +1,7 @@
 ---
 feature: AI 해석
 status: active
-last_modified: 2026-12-09
+last_modified: 2026-12-10
 files:
   - server/src/services/ai.service.ts
   - server/src/data/day-master-traits.ts
@@ -38,9 +38,10 @@ Claude(먼저 호출)와 Gemini(Claude 실패 시) 두 AI를 사용해 타로 �
 - `analyzeElementalConnection()` — 일간 오행과 카드 오행의 상생상극 분석
 - Gemini 모델: `gemini-2.5-flash` (primary), `gemini-2.5-pro` (fallback)
 - Claude: `CLAUDE_API_KEY` 또는 `ANTHROPIC_API_KEY` 환경변수 지원
-- Claude 모델: 리딩 본문(Step 1 분석·Step 2 긴 해석)은 `claude-opus-5-5`(`askClaudeForReading`), 스프레드 추천·맞춤 배치·음성 대본·챗봇은 `claude-sonnet-4-5-20250929`
-  - Opus 5.5는 생각 단계를 끌 수 없어 응답 첫 블록이 생각 블록일 수 있다 → 글(text) 블록만 모은다. 출력 한도도 생각과 함께 써서 본문 한도에 8000을 더한다(쓴 만큼만 과금)
-  - Opus 5.5에 `temperature`·`budget_tokens`를 보내면 400. 거절(`refusal`)·한도 잘림은 실패로 보고 Gemini로 넘긴다
+- Claude 모델: 리딩 본문(Step 1 분석·Step 2 긴 해석)은 `claude-opus-5-5`, 스프레드 추천·맞춤 배치·음성 대본·챗봇은 `claude-sonnet-5-5`. 모든 Claude 호출은 `askClaude(prompt, maxTokens, model)` 하나를 거친다
+  - `claude-sonnet-4-5-20250929`는 2026-11-30 종료(404). 실패해도 Gemini로 넘어가 화면에는 티가 안 나므로, 모델 종료 일정은 Anthropic 모델 폐기 안내로 직접 확인한다
+  - Opus 5.5·Sonnet 5.5는 생각 단계를 끌 수 없어 응답 첫 블록이 생각 블록일 수 있다 → 글(text) 블록만 모은다. 출력 한도도 생각과 함께 써서 본문 한도에 8000을 더한다(쓴 만큼만 과금)
+  - 두 모델 모두 `temperature`·`budget_tokens`를 보내면 400. 거절(`refusal`)·한도 잘림은 실패로 보고 Gemini로 넘긴다
 
 ## 주의사항
 
@@ -115,3 +116,4 @@ Claude(먼저 호출)와 Gemini(Claude 실패 시) 두 AI를 사용해 타로 �
 | 2026-11-29 | 내일의 운세: `DateHelper.getCurrentDateContext(1)`로 날짜·요일·절기·계절을 내일 기준으로 넘기고, 오늘의 운세 프롬프트를 `fortuneDay`(오늘/내일)로 공용화(오늘의 운세 문구는 사실상 같음). 스프레드 추천 프롬프트·허용값·규칙 기반 추천("내일" 포함 운세 질문)에 tomorrow-fortune 추가, 이전 리딩 재료에서 내일의 운세도 제외. 로컬에 AI 키가 없어 실제 생성 출력은 확인 못 함(날짜 계산·요금만 실행 확인) | ai.service.ts, date-helper.ts, ai-interpretation.controller.ts | 내일의 운세 추가 요청 |
 | 2026-12-02 | AI 호출 순서를 Claude 먼저, 실패하면 Gemini로 변경(맞춤 배치·Step 1 분석·긴 해석·음성 대본). 긴 해석은 Claude 응답이 한도에서 잘리면 Gemini로 넘김. 저장되는 aiProvider도 Claude 키가 있으면 claude | ai.service.ts, ai-interpretation.controller.ts | Gemini 비용 절감 |
 | 2026-12-09 | 리딩 본문(Step 1 분석·Step 2 긴 해석)의 Claude 모델을 Sonnet 4.5 → Opus 5.5로. 공용 호출 `askClaudeForReading`: 글 블록만 모음(생각 블록이 먼저 올 수 있음), 출력 한도 +8000, 거절·잘림은 Gemini로. 스프레드 추천·맞춤 배치·음성 대본·챗봇은 Sonnet 4.5 그대로. 로컬 키가 무효(401)라 실제 호출 확인은 배포 후 운영 로그로 | ai.service.ts | 리딩 글 품질이 아쉬워 모델을 올려 달라는 요청 |
+| 2026-12-10 | 남은 Claude 호출(스프레드 추천·맞춤 배치·음성 대본·챗봇)을 종료된 `claude-sonnet-4-5-20250929` → `claude-sonnet-5-5`로. 운영 로그상 11/30 이후 모든 Claude 호출이 404로 실패해 리딩·챗봇이 전부 Gemini로 돌았고, Gemini도 503이면 단순 예비 프롬프트로 리딩을 만들거나 챗봇이 실패했다. Claude 호출을 `askClaude` 하나로 모아 글 블록만 모으기·생각 단계 여유 +8000·거절/잘림은 Gemini로를 모든 곳에 적용. 음성 대본 30초·재시도 1회는 그대로 | ai.service.ts | 종료된 모델로 Claude가 한 번도 쓰이지 않던 문제 |
