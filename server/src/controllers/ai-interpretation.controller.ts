@@ -8,6 +8,7 @@ import aiService from '../services/ai.service';
 import { SPREAD_POSITIONS, type SpreadType, type CustomPosition } from '../models/tarot.model';
 import { sanitizeCustomPositions, cleanSpreadText } from '../utils/custom-spread';
 import { createUserRateLimiter } from '../utils/user-rate-limit';
+import { findRecentReadings } from '../utils/previous-reading';
 
 // 맞춤 배치 대화: 한 번 만들 때 최대 6회(첫 제안 + 수정 5회) 호출되므로 10분에 20회면 3번 정도 만들 수 있다
 const allowDesignSpread = createUserRateLimiter(20, 10 * 60 * 1000);
@@ -19,32 +20,6 @@ const allowAIReading = createUserRateLimiter(10, 10 * 60 * 1000);
 const MAX_QUESTION_LENGTH = 200; // 클라이언트 질문 입력창 maxLength와 같게
 
 const tarotService = new TarotService();
-
-// 이전 리딩을 다음 리딩 프롬프트 재료로 정리
-// 저장된 값도 사용 시 다시 정리한다 (cleanSpreadText: 보이지 않는 문자·따옴표·줄바꿈 제거 + 길이 제한)
-const describeDrawnCard = (dc: unknown): string => {
-  if (!dc || typeof dc !== 'object') return '';
-  const { positionMeaning, isReversed, card } = dc as { positionMeaning?: unknown; isReversed?: unknown; card?: { nameKo?: unknown } };
-  const name = cleanSpreadText(card?.nameKo, 30);
-  if (!name) return '';
-  const position = cleanSpreadText(positionMeaning, 30);
-  return `${position ? `${position}:` : ''}${name}(${isReversed === true ? '역' : '정'})`;
-};
-
-function toPreviousReading(r: { question: string; createdAt: Date; interpretation: string; drawnCards: unknown; easyReading: unknown }) {
-  const cards = Array.isArray(r.drawnCards) ? r.drawnCards.map(describeDrawnCard).filter(Boolean).join(', ') : '';
-  const headline = r.easyReading && typeof r.easyReading === 'object'
-    ? (r.easyReading as { headline?: unknown }).headline
-    : undefined;
-  return {
-    date: r.createdAt.toISOString().split('T')[0],
-    question: cleanSpreadText(r.question, 200),
-    // interpretation은 "요약 ===CARD_DETAILS=== 상세" 형식이라 요약만 쓴다
-    summary: cleanSpreadText(r.interpretation.split('===CARD_DETAILS===')[0], 300),
-    cards: cleanSpreadText(cards, 300),
-    headline: cleanSpreadText(headline, 60)
-  };
-}
 
 // 질문 분석 및 스프레드 추천
 export const analyzeQuestion = async (req: Request, res: Response): Promise<void> => {
@@ -240,24 +215,8 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
       }
     }
 
-    // 최근 리딩 내역 조회 (리딩 흐름 연결용)
-    // 오늘·내일의 운세는 고민 흐름이 없고 매일 쌓이면 실제 고민 리딩을 밀어내므로 제외
-    const recentReadings = await prisma.reading.findMany({
-      where: { userId: user.id, spreadType: { notIn: ['daily-fortune', 'tomorrow-fortune'] } },
-      orderBy: { createdAt: 'desc' },
-      take: 3, // 최근 3개만
-      select: {
-        question: true,
-        spreadType: true,
-        createdAt: true,
-        interpretation: true,
-        drawnCards: true,
-        easyReading: true
-      }
-    });
-
-    // 컨텍스트 생성 (질문 + 그때 카드 + 한 줄 결론 + 요약)
-    const previousContext = recentReadings.length > 0 ? recentReadings.map(toPreviousReading) : null;
+    // 최근 리딩 3개 (리딩 흐름 연결용, 오늘·내일의 운세 제외) — utils/previous-reading.ts
+    const previousContext = await findRecentReadings(user.id);
 
     // 사용자가 선택한 카드로 뽑기 (역방향 정보 포함)
     const drawnCards = tarotService.drawCards(
