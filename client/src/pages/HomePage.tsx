@@ -3,6 +3,7 @@ import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } f
 import { ArrowRight, CirclePause, Star } from 'lucide-react';
 import '@fontsource/gowun-batang/400.css';
 import '@fontsource/gowun-batang/700.css';
+import { usePointsStore } from '../stores/points';
 
 interface HomePageProps {
   onStart: () => void;
@@ -325,6 +326,45 @@ function HowItWorks() {
   );
 }
 
+const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
+
+function Pricing() {
+  const prices = usePointsStore((state) => state.prices);
+  const rows = prices
+    ? [
+        { name: '원 카드 · 예스노 · 오늘의 운세 (하루 1회 무료, 같은 날 다시 보면)', price: won(prices.extraDailyPrice) },
+        { name: '투 카드 · 쓰리 카드 · 문제와 해결', price: won(prices.spreadPrices['two-card'] ?? 990) },
+        { name: '켈트 십자가 · 사주 맞춤형 · 6개월 운세 등 심화 리딩', price: won(prices.spreadPrices['celtic-cross'] ?? 2900) },
+        { name: '궁합 리딩', price: won(prices.compatibilityPrice) },
+        { name: '포인트 충전', price: prices.chargePackages.map((p) => `${p.amount.toLocaleString('ko-KR')}원`).join(' / ') },
+      ]
+    : [
+        { name: '원 카드 등 기본 리딩', price: '490원부터' },
+        { name: '투 카드 · 쓰리 카드', price: '990원' },
+        { name: '켈트 십자가 · 사주 맞춤형 등 심화 리딩', price: '2,900원' },
+        { name: '궁합 리딩', price: '3,900원' },
+        { name: '포인트 충전', price: '3,000원 / 5,000원 / 10,000원' },
+      ];
+  return (
+    <section aria-labelledby="pricing-title" className="mx-auto max-w-5xl py-16 md:py-24">
+      <h3 id="pricing-title" className={`${DISPLAY} text-3xl font-bold text-white md:text-4xl`}>
+        타로 리딩 490원부터
+      </h3>
+      <p className="mt-3 break-keep text-sm leading-relaxed text-white/65">
+        별사탕은 포인트로 리딩을 봅니다. 1포인트는 1원이고, 필요한 만큼 충전해서 씁니다.
+      </p>
+      <ul className="mt-8 divide-y divide-white/10 border-y border-white/10">
+        {rows.map((row) => (
+          <li key={row.name} className="flex items-baseline justify-between gap-4 py-3.5">
+            <span className="break-keep text-sm text-white/80">{row.name}</span>
+            <span className="shrink-0 font-semibold text-mystical-gold">{row.price}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ClosingCall({ onStart }: HomePageProps) {
   return (
     <section aria-labelledby="close-title" className="mx-auto max-w-3xl py-20 text-center md:py-28">
@@ -346,6 +386,7 @@ export default function HomePage({ onStart }: HomePageProps) {
       <SampleReading />
       <ThreeReads />
       <HowItWorks />
+      <Pricing />
       <ClosingCall onStart={onStart} />
     </div>
   );
