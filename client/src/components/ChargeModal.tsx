@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { paymentApi, type VerifyResult } from '../services/api';
 import { formatPoints, usePointsStore } from '../stores/points';
+import { BUSINESS_LINES } from '../data/business';
 
 interface ChargeModalProps {
   onShowPolicy: () => void;
@@ -54,7 +55,7 @@ export async function confirmPayment(paymentId: string): Promise<VerifyResult> {
 }
 
 export default function ChargeModal({ onShowPolicy }: ChargeModalProps) {
-  const { chargeOpen, chargeNotice, closeCharge, prices, points, setPoints, loadPrices } = usePointsStore();
+  const { chargeOpen, chargeNotice, chargePackageId, closeCharge, prices, points, paid, setPoints, loadPrices } = usePointsStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +66,9 @@ export default function ChargeModal({ onShowPolicy }: ChargeModalProps) {
     loadPrices();
     setError(null);
     setDone(null);
-  }, [chargeOpen, loadPrices]);
+    // 첫 화면 충전 상품의 버튼으로 열었으면 그 상품을 골라 둔다
+    if (chargePackageId) setSelectedId(chargePackageId);
+  }, [chargeOpen, chargePackageId, loadPrices]);
 
   // Esc로 닫기 (결제 진행 중에는 닫지 않는다)
   useEffect(() => {
@@ -83,7 +86,8 @@ export default function ChargeModal({ onShowPolicy }: ChargeModalProps) {
   const selected = packages.find((p) => p.id === selectedId) ?? packages[0] ?? null;
 
   const handlePay = async () => {
-    if (!selected || busy) return;
+    // 유료 전환 전 일반 회원은 결제창을 열지 않는다 (서버도 503을 준다)
+    if (!selected || busy || !paid) return;
     setBusy(true);
     setError(null);
     try {
@@ -203,7 +207,7 @@ export default function ChargeModal({ onShowPolicy }: ChargeModalProps) {
               </fieldset>
             )}
 
-            <button onClick={handlePay} disabled={busy || !selected} className="w-full btn-primary disabled:opacity-60 disabled:cursor-wait">
+            <button onClick={handlePay} disabled={busy || !selected || !paid} className="w-full btn-primary disabled:opacity-60 disabled:cursor-wait">
               {busy ? (
                 <span className="inline-flex items-center justify-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -222,6 +226,10 @@ export default function ChargeModal({ onShowPolicy }: ChargeModalProps) {
                 요금과 환불 안내 보기
               </button>
             </p>
+
+            {BUSINESS_LINES.length > 0 && (
+              <p className="text-[11px] text-white/40 mt-3 break-keep leading-relaxed">{BUSINESS_LINES.join(' | ')}</p>
+            )}
           </>
         )}
       </div>

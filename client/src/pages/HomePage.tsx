@@ -7,6 +7,8 @@ import { usePointsStore } from '../stores/points';
 
 interface HomePageProps {
   onStart: () => void;
+  /** 충전 상품의 충전하기 버튼 (로그인 전이면 로그인 창을 연다) */
+  onCharge?: (packageId: string) => void;
 }
 
 // 제목은 카드 그림 속 고전 세리프 글자와 어울리는 한글 세리프로
@@ -365,6 +367,49 @@ function Pricing() {
   );
 }
 
+// 결제사 심사 요건: 상품명·판매가격·결제 버튼이 있는 판매 상품 3개 이상
+const FALLBACK_PACKAGES = [
+  { id: 'p3000', amount: 3000, points: 3000 },
+  { id: 'p5000', amount: 5000, points: 5000 },
+  { id: 'p10000', amount: 10000, points: 10000 },
+];
+
+function ChargeProducts({ onCharge }: { onCharge?: (packageId: string) => void }) {
+  const prices = usePointsStore((state) => state.prices);
+  const packages = prices?.chargePackages?.length ? prices.chargePackages : FALLBACK_PACKAGES;
+  const basic = prices?.spreadPrices['two-card'] ?? 990;
+  const deep = prices?.spreadPrices['celtic-cross'] ?? 2900;
+  return (
+    <section aria-labelledby="charge-products-title" className="mx-auto max-w-5xl pb-8">
+      <h3 id="charge-products-title" className={`${DISPLAY} text-2xl font-bold text-white md:text-3xl`}>
+        포인트 충전 상품
+      </h3>
+      <p className="mt-3 break-keep text-sm leading-relaxed text-white/65">
+        결제한 금액만큼 포인트가 들어오고, 리딩을 볼 때 포인트가 차감돼요. 쓰지 않은 충전 포인트는 결제일부터 7일 안에 환불받을 수 있어요.
+      </p>
+      <ul className="mt-6 grid gap-4 md:grid-cols-3">
+        {packages.map((pkg) => (
+          <li key={pkg.id} className="card flex flex-col">
+            <p className="text-lg font-bold text-white">별사탕 포인트 {pkg.points.toLocaleString('ko-KR')}P</p>
+            <p className="mt-1 text-2xl font-bold text-mystical-gold">{won(pkg.amount)}</p>
+            <p className="mt-3 flex-1 break-keep text-sm leading-relaxed text-white/70">
+              투 카드·쓰리 카드 리딩 약 {Math.floor(pkg.points / basic)}번, 또는 켈트 십자가·사주 맞춤형 같은 심화 리딩 약{' '}
+              {Math.floor(pkg.points / deep)}번을 볼 수 있어요.
+            </p>
+            <button
+              type="button"
+              onClick={() => onCharge?.(pkg.id)}
+              className="mt-5 w-full btn-primary"
+            >
+              {won(pkg.amount)} 충전하기
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ClosingCall({ onStart }: HomePageProps) {
   return (
     <section aria-labelledby="close-title" className="mx-auto max-w-3xl py-20 text-center md:py-28">
@@ -379,7 +424,7 @@ function ClosingCall({ onStart }: HomePageProps) {
   );
 }
 
-export default function HomePage({ onStart }: HomePageProps) {
+export default function HomePage({ onStart, onCharge }: HomePageProps) {
   return (
     <div className="mx-auto max-w-6xl">
       <HeroTable onStart={onStart} />
@@ -387,6 +432,7 @@ export default function HomePage({ onStart }: HomePageProps) {
       <ThreeReads />
       <HowItWorks />
       <Pricing />
+      <ChargeProducts onCharge={onCharge} />
       <ClosingCall onStart={onStart} />
     </div>
   );

@@ -13,11 +13,13 @@ interface PointsState {
   chargeOpen: boolean;
   /** 충전 창에 보여 줄 안내 (예: 포인트가 모자라 리딩을 시작하지 못했을 때) */
   chargeNotice: string | null;
+  /** 충전 창을 열 때 미리 골라 둘 충전 상품 (첫 화면 충전 상품의 버튼에서 연 경우) */
+  chargePackageId: string | null;
 
   loadPrices: () => Promise<void>;
   refresh: () => Promise<void>;
   setPoints: (points: number) => void;
-  openCharge: (notice?: string) => void;
+  openCharge: (notice?: string, packageId?: string) => void;
   closeCharge: () => void;
   reset: () => void;
 }
@@ -29,6 +31,7 @@ export const usePointsStore = create<PointsState>((set, get) => ({
   prices: null,
   chargeOpen: false,
   chargeNotice: null,
+  chargePackageId: null,
 
   loadPrices: async () => {
     if (get().prices) return;
@@ -49,9 +52,11 @@ export const usePointsStore = create<PointsState>((set, get) => ({
   },
 
   setPoints: (points) => set({ points }),
-  openCharge: (notice) => set({ chargeOpen: true, chargeNotice: notice ?? null }),
-  closeCharge: () => set({ chargeOpen: false, chargeNotice: null }),
-  reset: () => set({ points: null, paid: false, usedFreeToday: [], chargeOpen: false, chargeNotice: null }),
+  openCharge: (notice, packageId) =>
+    set({ chargeOpen: true, chargeNotice: notice ?? null, chargePackageId: packageId ?? null }),
+  closeCharge: () => set({ chargeOpen: false, chargeNotice: null, chargePackageId: null }),
+  reset: () =>
+    set({ points: null, paid: false, usedFreeToday: [], chargeOpen: false, chargeNotice: null, chargePackageId: null }),
 }));
 
 /**
