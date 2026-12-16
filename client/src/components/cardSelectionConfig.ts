@@ -1,4 +1,4 @@
-import type { SpreadType } from '../types';
+import type { SpreadType, CustomPosition, LoveStatus, FortuneDay } from '../types';
 
 // 카드 선택 화면의 스프레드별 정적 설정과 순수 계산 함수
 
@@ -14,7 +14,8 @@ export const SPREAD_CARD_COUNTS: Record<SpreadType, number> = {
   'compatibility': 4,
   'daily-fortune': 3,
   'tomorrow-fortune': 3,
-  'custom': 0 // 맞춤 배치: 장수는 customPositions로 정해짐
+  'custom': 0, // 맞춤 배치: 장수는 customPositions로 정해짐
+  'love-followup': 3 // 연애운 추가 리딩: 자리는 loveFollowupPositions로 정해짐
 };
 
 // 자리 이름: 서버 SPREAD_POSITIONS(server/src/models/tarot.model.ts)와 같아야 AI 해석 자리와 일치한다
@@ -30,7 +31,8 @@ export const POSITION_LABELS: Record<SpreadType, string[]> = {
   'compatibility': ['나의 기운', '상대방의 기운', '두 사람의 관계', '앞으로의 흐름'],
   'daily-fortune': ['총운', '금전운', '연애운'],
   'tomorrow-fortune': ['총운', '금전운', '연애운'],
-  'custom': []
+  'custom': [],
+  'love-followup': [] // 연애 상태에 따라 loveFollowupPositions로 정한다
 };
 
 export const ADVICE_LABEL = '조언 카드';
@@ -47,7 +49,8 @@ export const GUIDANCE_MESSAGES: Record<SpreadType, string> = {
   'compatibility': '두 사람의 에너지와 인연을 떠올리며 네 장의 카드를 차례로 선택하세요.',
   'daily-fortune': '오늘 하루의 운세를 살펴봅니다. 총운, 금전운, 연애운 카드를 차례로 선택하세요.',
   'tomorrow-fortune': '내일 하루의 운세를 미리 살펴봅니다. 총운, 금전운, 연애운 카드를 차례로 선택하세요.',
-  'custom': '함께 만든 자리를 하나씩 떠올리며 카드를 차례로 선택하세요.'
+  'custom': '함께 만든 자리를 하나씩 떠올리며 카드를 차례로 선택하세요.',
+  'love-followup': '마음속 그 사람이나 다가올 인연을 떠올리며 세 장의 카드를 차례로 선택하세요.'
 };
 
 // 사용자 질문에서 선택지(A/B/C 등)를 파싱하는 함수
@@ -173,7 +176,8 @@ export const POSITION_GUIDANCE: Record<SpreadType, string[]> = {
     '💰 금전운 카드 - 내일의 재물과 금전 흐름을 떠올리며 카드를 뽑아주세요',
     '💕 연애운 카드 - 내일의 사랑과 인연의 기운을 느끼며 카드를 뽑아주세요'
   ],
-  'custom': [] // 자리별 안내는 customPositions의 meaning을 쓴다
+  'custom': [], // 자리별 안내는 customPositions의 meaning을 쓴다
+  'love-followup': [] // 자리별 안내는 loveFollowupPositions의 meaning을 쓴다
 };
 
 // 스프레드별 카드 배치 (카드 중심 좌표, 기준 카드 67x120px)
@@ -241,8 +245,39 @@ export const SPREAD_LAYOUTS: Record<SpreadType, CardPosition[]> = {
     { x: 0, y: 0 },      // 금전운
     { x: 150, y: 0 }     // 연애운
   ],
-  'custom': [] // buildCustomLayout으로 장수에 맞춰 생성
+  'custom': [], // buildCustomLayout으로 장수에 맞춰 생성
+  'love-followup': [
+    { x: -150, y: 0 },
+    { x: 0, y: 0 },
+    { x: 150, y: 0 }
+  ]
 };
+
+// 연애운 추가 리딩의 자리 (연애 상태마다 다르다).
+// 자리 이름은 서버 getLoveFollowupPositions(server/src/models/tarot.model.ts)와 같아야 AI 해석 자리와 일치한다
+export function loveFollowupPositions(status: LoveStatus, day: FortuneDay): CustomPosition[] {
+  const action = { label: `${day} 해볼 일`, meaning: `${day} 바로 해볼 수 있는 한 가지를 떠올리며 카드를 뽑아 주세요` };
+  switch (status) {
+    case 'single':
+      return [
+        { label: '지금 내 연애 기운', meaning: '지금 내 마음이 사랑 쪽으로 얼마나 열려 있는지 느끼며 카드를 뽑아 주세요' },
+        { label: '인연이 오는 곳', meaning: '새로운 사람을 만날 수 있는 곳과 순간을 떠올리며 카드를 뽑아 주세요' },
+        action,
+      ];
+    case 'crush':
+      return [
+        { label: '그 사람의 마음', meaning: '마음에 둔 그 사람의 얼굴을 떠올리며 카드를 뽑아 주세요' },
+        { label: '다가가도 될까', meaning: '먼저 다가가는 내 모습을 상상하며 카드를 뽑아 주세요' },
+        action,
+      ];
+    case 'couple':
+      return [
+        { label: '두 사람의 분위기', meaning: '요즘 둘 사이의 공기를 떠올리며 카드를 뽑아 주세요' },
+        { label: '상대의 마음', meaning: '연인이 요즘 나에게 바라는 것을 떠올리며 카드를 뽑아 주세요' },
+        action,
+      ];
+  }
+}
 
 // 맞춤 배치: 4장까지 한 줄, 넘으면 두 줄로 나눠 가운데 정렬
 export function buildCustomLayout(count: number): CardPosition[] {

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import type { IntegratedReading } from './types';
+import type { IntegratedReading, LoveStatus } from './types';
 import HomePage from './pages/HomePage';
-import ReadingPage from './pages/ReadingPage';
+import ReadingPage, { type LoveFollowupStart } from './pages/ReadingPage';
 import IntegratedResult from './components/IntegratedResult';
 import AuthModal from './components/AuthModal';
 import MyPage from './pages/MyPage';
@@ -15,7 +15,7 @@ import ChargeModal, { confirmPayment } from './components/ChargeModal';
 import { authApi, type SocialSignupProfile } from './services/api';
 import { loadPendingReading } from './services/pendingReading';
 import { takeSocialRedirect, socialErrorMessage, type SocialProvider } from './services/kakaoRedirect';
-import { formatPoints, usePointsStore } from './stores/points';
+import { formatPoints, readingPrice, usePointsStore } from './stores/points';
 import { BUSINESS_LINES } from './data/business';
 import { LogIn, LogOut, User, BookOpen, Coins } from 'lucide-react';
 
@@ -35,6 +35,8 @@ function initialStep(): Step {
 function App() {
   const [currentStep, setCurrentStep] = useState<Step>(initialStep);
   const [reading, setReading] = useState<IntegratedReading | null>(null);
+  // 오늘·내일의 운세 결과에서 연애운 추가 리딩으로 넘어갈 때의 정보 (돌아오기용으로 운세 결과도 둔다)
+  const [loveFollowup, setLoveFollowup] = useState<{ start: LoveFollowupStart; baseReading: IntegratedReading } | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userName, setUserName] = useState('');
@@ -132,7 +134,36 @@ function App() {
     setCurrentStep('reading');
   };
 
+  const handleLoveFollowup = (status: LoveStatus) => {
+    if (!reading || !reading.readingId) return;
+    // 카드를 다 고른 뒤에 포인트 부족을 알게 되지 않도록 먼저 확인한다 (최종 판단·차감은 서버)
+    const { prices, points: balance, usedFreeToday, paid: paidMode } = usePointsStore.getState();
+    const price = paidMode ? readingPrice(prices, 'love-followup', false, usedFreeToday) : null;
+    if (price !== null && balance !== null && price > balance) {
+      openCharge(`연애운 더 보기는 ${formatPoints(price)}가 필요해요. 지금 ${formatPoints(balance)} 있어서 ${formatPoints(price - balance)}가 모자랍니다.`);
+      return;
+    }
+    setLoveFollowup({
+      start: {
+        status,
+        day: reading.spreadType === 'tomorrow-fortune' ? '내일' : '오늘',
+        baseReadingId: reading.readingId,
+        sajuAnalysis: reading.sajuAnalysis,
+      },
+      baseReading: reading,
+    });
+    setCurrentStep('reading');
+  };
+
+  // 연애운 카드 고르기에서 뒤로 가면 방금 본 운세 결과로 돌아간다
+  const handleLoveFollowupBack = () => {
+    if (loveFollowup) setReading(loveFollowup.baseReading);
+    setLoveFollowup(null);
+    setCurrentStep('result');
+  };
+
   const handleReadingComplete = (result: IntegratedReading) => {
+    setLoveFollowup(null);
     // 리딩 응답에 차감 후 잔액이 실려 온다. 무료 리딩 사용 여부까지 맞추려고 다시 불러온다
     if (typeof result.points === 'number') setPoints(result.points);
     refreshPoints();
@@ -146,6 +177,7 @@ function App() {
     }
     setCurrentStep('home');
     setReading(null);
+    setLoveFollowup(null);
   };
 
   const handleAuthSuccess = async () => {
@@ -258,8 +290,10 @@ function App() {
         
         {currentStep === 'reading' && (
           <ReadingPage 
+            key={loveFollowup ? `love-${loveFollowup.start.baseReadingId}-${loveFollowup.start.status}` : 'reading'}
             onComplete={handleReadingComplete}
-            onBack={handleReset}
+            onBack={loveFollowup ? handleLoveFollowupBack : handleReset}
+            loveFollowup={loveFollowup?.start}
           />
         )}
 
@@ -267,6 +301,7 @@ function App() {
           <IntegratedResult 
             reading={reading}
             onReset={handleReset}
+            onLoveFollowup={isLoggedIn ? handleLoveFollowup : undefined}
           />
         )}
 

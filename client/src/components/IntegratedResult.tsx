@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
-import type { IntegratedReading } from '../types';
+import type { IntegratedReading, LoveStatus } from '../types';
 import { RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 import ChatBot from './ChatBot';
 import EasyReadingView from './EasyReadingView';
 import ReadingVoicePlayer from './ReadingVoicePlayer';
+import { formatPoints, readingPrice, usePointsStore } from '../stores/points';
 
 interface IntegratedResultProps {
   reading: IntegratedReading;
   onReset: () => void;
+  // 오늘·내일의 운세 뒤에 연애 상태를 골라 연애운을 이어 본다 (없으면 버튼을 숨긴다)
+  onLoveFollowup?: (status: LoveStatus) => void;
 }
+
+const LOVE_STATUS_CHOICES: { status: LoveStatus; label: string; hint: string }[] = [
+  { status: 'single', label: '지금 혼자예요', hint: '새 인연이 오는 곳' },
+  { status: 'crush', label: '썸·짝사랑 중이에요', hint: '그 사람의 마음' },
+  { status: 'couple', label: '연인이 있어요', hint: '두 사람의 분위기' },
+];
 
 // 오늘·내일의 운세 제목 아래 날짜 (dayOffset=1이면 내일)
 function fortuneDate(dayOffset: number): string {
@@ -17,8 +26,13 @@ function fortuneDate(dayOffset: number): string {
   return date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 }
 
-export default function IntegratedResult({ reading, onReset }: IntegratedResultProps) {
+export default function IntegratedResult({ reading, onReset, onLoveFollowup }: IntegratedResultProps) {
   const { drawnCards, interpretation, elementalHarmony, personalizedAdvice, adviceCardInterpretation, compatibilityReading, easyReading, question, spreadType } = reading;
+  const isFortune = spreadType === 'daily-fortune' || spreadType === 'tomorrow-fortune';
+  // 유료 전환 전(paid=false)에는 요금을 표시하지 않는다
+  const loveFollowupPrice = usePointsStore((state) =>
+    state.paid ? readingPrice(state.prices, 'love-followup', false, state.usedFreeToday) : null
+  );
 
   // 아코디언 상태 관리
   const [expandedSections, setExpandedSections] = useState({
@@ -59,8 +73,8 @@ export default function IntegratedResult({ reading, onReset }: IntegratedResultP
       const savedHistory = localStorage.getItem('tarot_history');
       const history = savedHistory ? JSON.parse(savedHistory) : [];
       
-      // 새 항목을 맨 앞에 추가 (최신순)
-      const updatedHistory = [historyItem, ...history].slice(0, 50); // 최대 50개까지만 저장
+      // 새 항목을 맨 앞에 추가 (최신순). 연애운 추가 리딩에서 운세 결과로 돌아와 다시 열려도 같은 리딩은 한 번만 남긴다
+      const updatedHistory = [historyItem, ...history.filter((item: { id?: string }) => item?.id !== historyItem.id)].slice(0, 50); // 최대 50개까지만 저장
       
       localStorage.setItem('tarot_history', JSON.stringify(updatedHistory));
     } catch (err) {
@@ -362,6 +376,35 @@ export default function IntegratedResult({ reading, onReset }: IntegratedResultP
               </div>
             )}
           </div>
+        )}
+
+        {/* 연애운 더 보기: 오늘·내일의 운세 뒤에 연애 상태를 듣고 카드 세 장을 더 뽑는다 */}
+        {isFortune && onLoveFollowup && (
+          <section className="card border border-pink-400/30 bg-gradient-to-br from-pink-600/15 to-primary-600/15" aria-labelledby="love-followup-title">
+            <h2 id="love-followup-title" className="text-xl md:text-2xl font-bold flex items-center gap-2">
+              <span aria-hidden="true">💕</span>
+              <span>연애운, 더 깊게 볼까요?</span>
+            </h2>
+            <p className="mt-2 text-white/75 text-sm md:text-base break-keep">
+              지금 연애 상태를 골라 주시면 카드 세 장을 더 뽑아서 그 상황에 맞게 {spreadType === 'tomorrow-fortune' ? '내일' : '오늘'}의 연애운을 자세히 봐 드려요.
+              {loveFollowupPrice !== null && loveFollowupPrice > 0 && (
+                <span className="text-mystical-gold"> ({formatPoints(loveFollowupPrice)})</span>
+              )}
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {LOVE_STATUS_CHOICES.map(({ status, label, hint }) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => onLoveFollowup(status)}
+                  className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-left transition-colors hover:border-pink-300/60 hover:bg-pink-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-pink-300"
+                >
+                  <span className="block font-semibold">{label}</span>
+                  <span className="mt-0.5 block text-xs text-white/55">{hint}까지 봐요</span>
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
         {/* 챗봇 */}

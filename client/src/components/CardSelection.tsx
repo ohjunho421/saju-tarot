@@ -42,7 +42,8 @@ function CardBack({ compact = false }: { compact?: boolean }) {
 }
 
 export default function CardSelection({ spreadType, question, includeAdviceCard = false, onComplete, customPositions }: CardSelectionProps) {
-  const isCustom = spreadType === 'custom';
+  // 자리를 요청마다 받는 배치 (맞춤 배치, 연애운 추가 리딩)
+  const isCustom = spreadType === 'custom' || spreadType === 'love-followup';
   const baseCardCount = isCustom ? (customPositions?.length ?? 0) : SPREAD_CARD_COUNTS[spreadType];
   const totalCards = baseCardCount + (includeAdviceCard ? 1 : 0); // 조언 카드 포함 시 +1
   const [selectedCards, setSelectedCards] = useState<{ deckPosition: number; isReversed: boolean }[]>([]);

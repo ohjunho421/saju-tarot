@@ -96,7 +96,7 @@ cd server && npm start        # prisma migrate deploy + node dist/index.js
 |------|------|
 | 프론트엔드 | React 19, TypeScript 5.9, Vite (rolldown), Tailwind CSS 3, shadcn/ui, Zustand, Framer Motion |
 | 백엔드 | Express 4, TypeScript, Prisma (PostgreSQL) |
-| AI | Anthropic Claude (리딩 본문 Opus 5.5, 추천·배치·음성 대본·챗봇 Sonnet 5.5, 먼저 호출) → 실패 시 Google Gemini (gemini-2.5-flash/pro), Fish Audio (음성 합성, s2.1-pro-free) |
+| AI | Anthropic Claude (리딩 본문 Opus 5.5, 추천·배치·음성 대본·챗봇 Sonnet 5.5, 먼저 호출) → 실패 시 Google Gemini (gemini-3.5-flash-lite → 2.5-flash-lite), Fish Audio (음성 합성, s2.1-pro-free) |
 | 인증 | JWT (jsonwebtoken), bcryptjs, 카카오·구글 로그인 (REST/OAuth 2.0) |
 | 배포 | Railway (Docker, API + 화면) / Vercel (화면, 병행) |
 
@@ -120,6 +120,7 @@ cd server && npm start        # prisma migrate deploy + node dist/index.js
 |------|------|
 | 2026-05-21 | 프로젝트 하네스 초기 세팅. 이후 교훈 여기에 누적 |
 | 2026-10-10 | 스프레드 자리 이름은 `server/src/models/tarot.model.ts`(SPREAD_POSITIONS)와 `client/src/components/cardSelectionConfig.ts`(POSITION_LABELS)에 둘 다 있다. 한쪽만 바꾸면 선택 안내와 AI 해석 자리가 어긋난다 |
+| 2026-12-16 | 연애운 더 보기(`love-followup`) 자리 이름은 `server/src/models/tarot.model.ts`(getLoveFollowupPositions)와 `client/src/components/cardSelectionConfig.ts`(loveFollowupPositions)에 둘 다 있다. 같이 고쳐야 한다 |
 | 2026-10-10 | `interpretation`은 `요약 ===CARD_DETAILS=== 상세` 형식. 화면에 쓰는 곳은 반드시 split |
 
 ## MANDATORY WORKFLOW — 모든 코드 수정에 적용

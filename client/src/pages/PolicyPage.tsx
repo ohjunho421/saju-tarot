@@ -22,6 +22,7 @@ const SPREAD_NAMES: Record<SpreadType, string> = {
   'saju-custom': '사주 맞춤형',
   custom: '맞춤 배치',
   compatibility: '궁합 리딩',
+  'love-followup': '연애운 더 보기 (오늘·내일의 운세 뒤)',
 };
 
 export default function PolicyPage({ onBack }: PolicyPageProps) {

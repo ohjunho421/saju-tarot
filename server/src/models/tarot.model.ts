@@ -33,12 +33,36 @@ export interface DrawnCard {
   positionMeaning: string;
 }
 
-export type SpreadType = 'one-card' | 'two-card' | 'three-card' | 'celtic-cross' | 'saju-custom' | 'six-months' | 'yes-no' | 'problem-solution' | 'compatibility' | 'daily-fortune' | 'tomorrow-fortune' | 'custom';
+export type SpreadType = 'one-card' | 'two-card' | 'three-card' | 'celtic-cross' | 'saju-custom' | 'six-months' | 'yes-no' | 'problem-solution' | 'compatibility' | 'daily-fortune' | 'tomorrow-fortune' | 'custom' | 'love-followup';
 
 // 사용자와 대화로 만든 맞춤 배치의 자리 (spreadType === 'custom')
 export interface CustomPosition {
   label: string;    // 자리 이름 (10자 이내)
   meaning: string;  // 이 자리에서 보는 것 (한 문장)
+}
+
+// 오늘·내일의 운세 뒤에 이어 보는 연애운 추가 리딩 (spreadType === 'love-followup')
+// 연애 상태에 따라 세 자리의 이름이 달라진다.
+// 화면 client/src/components/cardSelectionConfig.ts(LOVE_FOLLOWUP_POSITIONS)와 같아야 선택 안내와 AI 해석 자리가 맞는다
+export type LoveStatus = 'single' | 'crush' | 'couple';
+export type FortuneDay = '오늘' | '내일';
+
+export const LOVE_STATUS_TEXT: Record<LoveStatus, string> = {
+  single: '지금 혼자예요',
+  crush: '지금 썸을 타거나 짝사랑 중이에요',
+  couple: '지금 연인이 있어요',
+};
+
+export function getLoveFollowupPositions(status: LoveStatus, day: FortuneDay): string[] {
+  switch (status) {
+    case 'single': return ['지금 내 연애 기운', '인연이 오는 곳', `${day} 해볼 일`];
+    case 'crush': return ['그 사람의 마음', '다가가도 될까', `${day} 해볼 일`];
+    case 'couple': return ['두 사람의 분위기', '상대의 마음', `${day} 해볼 일`];
+  }
+}
+
+export function isLoveStatus(value: unknown): value is LoveStatus {
+  return value === 'single' || value === 'crush' || value === 'couple';
 }
 
 // 초보자용 "쉽게 보기" 구조화 해석 (결과 화면 도식에 사용)
@@ -94,7 +118,8 @@ export const SPREAD_POSITIONS: Record<SpreadType, string[]> = {
   'compatibility': ['나의 기운', '상대방의 기운', '두 사람의 관계', '앞으로의 흐름'],  // 궁합 전용
   'daily-fortune': ['총운', '금전운', '연애운'],  // 오늘의 운세
   'tomorrow-fortune': ['총운', '금전운', '연애운'],  // 내일의 운세 (해석 날짜만 내일)
-  'custom': []  // 맞춤 배치: 자리는 요청마다 customPositions로 받는다
+  'custom': [],  // 맞춤 배치: 자리는 요청마다 customPositions로 받는다
+  'love-followup': []  // 연애운 추가 리딩: 자리는 연애 상태에 따라 getLoveFollowupPositions로 정한다
 };
 
 // 스프레드 설명 (AI 추천 시 사용)
@@ -158,5 +183,10 @@ export const SPREAD_DESCRIPTIONS: Record<SpreadType, { name: string; description
     name: '맞춤 배치',
     description: '사용자와 대화하며 질문에 맞게 만든 2~7장 배치',
     bestFor: '고정 배치로 담기 어려운 질문 (선택지 3개 이상, 여러 측면을 함께 보는 질문)'
+  },
+  'love-followup': {
+    name: '연애운 더 보기',
+    description: '오늘·내일의 운세 뒤에 연애 상태를 듣고 세 장으로 연애운을 더 깊게 확인',
+    bestFor: '오늘·내일의 운세 결과 화면에서만 시작 (추천 대상 아님)'
   }
 };
