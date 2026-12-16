@@ -1,7 +1,7 @@
 ---
 feature: 타로 리딩
 status: active
-last_modified: 2026-12-07
+last_modified: 2026-12-16
 files:
   - server/src/services/tarot.service.ts
   - server/src/models/tarot.model.ts
@@ -80,3 +80,4 @@ tags: [타로, 카드, 스프레드, 리딩, 정방향, 역방향]
 | 2026-11-05 | 섞을 때 "역방향 비율"을 먼저 뽑던 단계를 제거. 섞는 동안 카드 한 장 한 장이 독립적으로 뒤집히거나 안 뒤집히는 것(50%)만 남김. 덱 배열·방향은 섞을 때 전부 확정되고 뽑기는 그 자리 정보를 읽기만 함 | CardSelection.tsx | 비율 개념은 실제 타로에 없다는 피드백 |
 | 2026-11-29 | 내일의 운세(`tomorrow-fortune`) 추가: 총운·금전운·연애운 3장, 해석 날짜·절기만 내일(한국 시간). 스프레드 목록에서 오늘의 운세·내일의 운세를 맨 앞(넓은 화면 첫 줄)으로 이동. 내일의 운세를 고르고 질문을 비우면 "내일의 운세를 봐주세요"로 내일의 운세를 봄(그 외 빈 질문은 기존대로 오늘의 운세). "내일 운세"처럼 짧은 질문도 내일의 운세로 연결. 결과 제목 "🌙 내일의 운세 + 내일 날짜" | tarot.model.ts, TarotReading.tsx, cardSelectionConfig.ts, IntegratedResult.tsx, HistoryPage.tsx, PolicyPage.tsx, types/index.ts | 오늘의 운세를 위로 올리고 내일의 운세도 만들어 달라는 요청 |
 | 2026-12-07 | 리딩 중 다른 앱에 다녀와도 끊기지 않게: 응답을 못 받으면 저장된 결과를 3초 뒤 1회만 찾던 것을 요청부터 6분 동안 4초마다 확인으로 변경, 앱 복귀 즉시 확인, 페이지가 다시 열리면 리딩 화면에서 이어서 대기, 결과 중복 전달 방지. 서버가 안내 문구와 함께 500을 보내면(해석 실패·환불) 바로 그 안내를 표시. 대기 화면 안내 문구 "다른 앱에 다녀오거나 화면이 꺼져도 결과는 자동으로 이어집니다" | ReadingPage.tsx, services/pendingReading.ts(신규), services/api.ts, App.tsx | 모바일에서 앱 전환 후 리딩이 끊긴다는 제보 |
+| 2026-12-16 | 연애운 더 보기(`love-followup`) 추가: 오늘·내일의 운세 결과에서 연애 상태(혼자/썸·짝사랑/연인)를 고르면 카드 3장을 더 뽑는다. 자리 이름은 상태별로 서버 `getLoveFollowupPositions`와 화면 `loveFollowupPositions`에 같이 있다. 서버는 이어 볼 운세가 본인 것이고 36시간 안의 것인지 확인하고, AI 질문은 서버가 연애 상태로 만든다. 추천 대상·최근 리딩 이력에서는 뺀다 | tarot.model.ts, tarot.service.ts, ai-interpretation.controller.ts, previous-reading.ts, IntegratedResult.tsx, ReadingPage.tsx, App.tsx, CardSelection.tsx, cardSelectionConfig.ts, api.ts, types/index.ts, HistoryPage.tsx, PolicyPage.tsx | 연애운을 더 깊게 보고 싶다는 요청 |

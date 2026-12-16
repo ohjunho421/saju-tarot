@@ -4,8 +4,8 @@ import { getReadingPrice, isDailyFreeSpread } from '../services/pricing';
 import { isPaidFor } from '../services/paid-mode';
 import { claimDailyFree, InsufficientPointsError, linkSpendToReading, refundSpend, releaseDailyFree, spendPoints } from '../services/point.service';
 import { TarotService } from '../services/tarot.service';
-import aiService from '../services/ai.service';
-import { SPREAD_POSITIONS, type SpreadType, type CustomPosition } from '../models/tarot.model';
+import aiService, { type LoveFollowupContext } from '../services/ai.service';
+import { SPREAD_POSITIONS, LOVE_STATUS_TEXT, getLoveFollowupPositions, isLoveStatus, type SpreadType, type CustomPosition } from '../models/tarot.model';
 import { sanitizeCustomPositions, cleanSpreadText } from '../utils/custom-spread';
 import { createUserRateLimiter } from '../utils/user-rate-limit';
 import { findRecentReadings } from '../utils/previous-reading';
@@ -20,6 +20,33 @@ const allowAIReading = createUserRateLimiter(10, 10 * 60 * 1000);
 const MAX_QUESTION_LENGTH = 200; // 클라이언트 질문 입력창 maxLength와 같게
 
 const tarotService = new TarotService();
+
+// 연애운 추가 리딩은 방금 본 오늘·내일의 운세에서 이어 본다. 그 운세가 이만큼 지났으면 받지 않는다
+const LOVE_FOLLOWUP_MAX_AGE_MS = 36 * 60 * 60 * 1000;
+
+
+// 연애운 추가 리딩 요청을 확인한다. 이어 볼 운세가 이 사용자의 것이고 최근 것이어야 한다
+async function resolveLoveFollowup(userId: string, loveStatus: unknown, baseReadingId: unknown): Promise<LoveFollowupContext | null> {
+  if (!isLoveStatus(loveStatus) || typeof baseReadingId !== 'string' || !baseReadingId || baseReadingId.length > 64) return null;
+  const base = await prisma.reading.findFirst({
+    where: {
+      id: baseReadingId,
+      userId,
+      spreadType: { in: ['daily-fortune', 'tomorrow-fortune'] },
+      createdAt: { gte: new Date(Date.now() - LOVE_FOLLOWUP_MAX_AGE_MS) },
+    },
+    select: { spreadType: true, drawnCards: true },
+  });
+  if (!base) return null;
+  const cards = Array.isArray(base.drawnCards) ? (base.drawnCards as any[]) : [];
+  const loveCard = cards.find((dc) => dc?.positionMeaning === '연애운');
+  const cardName = typeof loveCard?.card?.nameKo === 'string' ? loveCard.card.nameKo : '';
+  return {
+    status: loveStatus,
+    day: base.spreadType === 'tomorrow-fortune' ? '내일' : '오늘',
+    baseLoveCard: cardName ? `${cardName}${loveCard.isReversed ? '(역방향)' : ''}` : undefined,
+  };
+}
 
 // 질문 분석 및 스프레드 추천
 export const analyzeQuestion = async (req: Request, res: Response): Promise<void> => {
@@ -125,7 +152,7 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
       return;
     }
 
-    const { question, spreadType, includeAdviceCard, cardPositions, selectedCards, sajuAnalysis: clientSajuAnalysis, partnerBirthInfo, partnerMbti, customPositions: rawCustomPositions }: {
+    const { question, spreadType, includeAdviceCard, cardPositions, selectedCards, sajuAnalysis: clientSajuAnalysis, partnerBirthInfo, partnerMbti, customPositions: rawCustomPositions, loveStatus, baseReadingId }: {
       question: string;
       spreadType: SpreadType;
       includeAdviceCard?: boolean;
@@ -135,6 +162,8 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
       partnerBirthInfo?: any; // 상대방 생년월일 (궁합용)
       partnerMbti?: string;   // 상대방 MBTI (선택)
       customPositions?: unknown; // 맞춤 배치 자리 (spreadType === 'custom')
+      loveStatus?: unknown;      // 연애운 추가 리딩: 'single' | 'crush' | 'couple'
+      baseReadingId?: unknown;   // 연애운 추가 리딩: 이어 볼 오늘·내일의 운세 리딩 id
     } = req.body;
 
     if (!spreadType) {
@@ -154,14 +183,28 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
       return;
     }
 
+    // 연애운 추가 리딩은 연애 상태와 이어 볼 운세를 서버에서 다시 확인한다
+    const loveFollowup = spreadType === 'love-followup'
+      ? await resolveLoveFollowup(req.user.userId, loveStatus, baseReadingId)
+      : null;
+    if (spreadType === 'love-followup' && !loveFollowup) {
+      res.status(400).json({ error: '연애운을 이어 볼 오늘·내일의 운세를 찾지 못했어요. 운세를 다시 본 뒤 시도해 주세요.' });
+      return;
+    }
+
     // 질문 타입·길이 확인 (빈 질문은 화면이 "오늘의 운세를 봐주세요"로 채워 보낸다)
     // 프롬프트에는 보이지 않는 문자·따옴표를 정리한 질문을 넣고, DB에는 원문을 저장한다
     // (화면 꺼짐 복구가 저장된 질문과 보낸 질문을 그대로 비교하기 때문)
-    const promptQuestion = cleanSpreadText(question, MAX_QUESTION_LENGTH);
-    if (typeof question !== 'string' || question.length > MAX_QUESTION_LENGTH || !promptQuestion) {
+    const cleanedQuestion = cleanSpreadText(question, MAX_QUESTION_LENGTH);
+    if (typeof question !== 'string' || question.length > MAX_QUESTION_LENGTH || !cleanedQuestion) {
       res.status(400).json({ error: `질문은 1~${MAX_QUESTION_LENGTH}자로 입력해주세요.` });
       return;
     }
+
+    // 연애운 추가 리딩은 화면이 보낸 질문 대신 서버가 확인한 연애 상태로 질문을 만든다
+    const promptQuestion = loveFollowup
+      ? `${loveFollowup.day} 연애운을 더 깊게 봐 주세요. ${LOVE_STATUS_TEXT[loveFollowup.status]}.`
+      : cleanedQuestion;
 
     // 입력 검증을 통과한 요청만 횟수에 센다
     if (!allowAIReading(req.user.userId)) {
@@ -181,7 +224,9 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
 
     // 요금 계산과 차감 (가격표: services/pricing.ts). AI를 부르기 전에 차감해 잔액 없이 비용이 나가지 않게 한다.
     // 상대 정보는 객체일 때만 궁합으로 본다 — 아래 사주 분석도 같은 값을 쓴다
-    const hasPartner = !!partnerBirthInfo && typeof partnerBirthInfo === 'object' && !Array.isArray(partnerBirthInfo);
+    // 연애운 추가 리딩은 상대 정보를 받지 않는다 (궁합 요금이 붙지 않게)
+    const hasPartner = !loveFollowup && !!partnerBirthInfo && typeof partnerBirthInfo === 'object' && !Array.isArray(partnerBirthInfo);
+    const useAdviceCard = !loveFollowup && !!includeAdviceCard;
     // 유료 전환 전(PAID_MODE off)에는 요금을 받지 않는다 — 무료 사용 기록도 남기지 않는다
     const paid = isPaidFor(req.user.email);
     // 하루 1회 무료는 "확인 후 기록"이 아니라 기록을 먼저 차지한다 — 동시에 여러 번 요청해도 하나만 무료
@@ -222,9 +267,9 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
     const drawnCards = tarotService.drawCards(
       spreadType,
       promptQuestion,
-      includeAdviceCard || false,
+      useAdviceCard,
       selectedCards || cardPositions,
-      customPositions?.map(p => p.label)
+      loveFollowup ? getLoveFollowupPositions(loveFollowup.status, loveFollowup.day) : customPositions?.map(p => p.label)
     );
 
     // 사주 분석 정보 (클라이언트에서 전달받은 것 우선, 없으면 DB에서)
@@ -270,11 +315,12 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
       promptQuestion,
       previousContext,
       user.name || undefined,
-      includeAdviceCard || false,
+      useAdviceCard,
       user.mbti || undefined,
       partnerSajuData,
-      partnerMbti || undefined,
-      customPositions || undefined
+      loveFollowup ? undefined : partnerMbti || undefined,
+      customPositions || undefined,
+      loveFollowup || undefined
     );
 
     // 리딩 결과 저장

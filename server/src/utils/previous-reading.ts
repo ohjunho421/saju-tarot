@@ -30,13 +30,13 @@ export function toPreviousReading(r: { question: string; createdAt: Date; interp
 export type PreviousReadingContext = ReturnType<typeof toPreviousReading>;
 
 // 최근 리딩 3개 (리딩 흐름 연결용, 리딩과 챗봇이 같은 기준을 쓴다)
-// 오늘·내일의 운세는 고민 흐름이 없고 매일 쌓이면 실제 고민 리딩을 밀어내므로 제외
+// 오늘·내일의 운세(와 거기서 이어 본 연애운 추가 리딩)는 고민 흐름이 없고 매일 쌓이면 실제 고민 리딩을 밀어내므로 제외
 // excludeReadingId: 챗봇에서 지금 보고 있는 리딩은 이력에서 뺀다
 export async function findRecentReadings(userId: string, excludeReadingId?: string): Promise<PreviousReadingContext[] | null> {
   const recentReadings = await prisma.reading.findMany({
     where: {
       userId,
-      spreadType: { notIn: ['daily-fortune', 'tomorrow-fortune'] },
+      spreadType: { notIn: ['daily-fortune', 'tomorrow-fortune', 'love-followup'] },
       ...(excludeReadingId ? { id: { not: excludeReadingId } } : {})
     },
     orderBy: { createdAt: 'desc' },

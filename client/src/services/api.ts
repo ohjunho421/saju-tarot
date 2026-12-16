@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { BirthInfo, SajuAnalysis, SpreadType, IntegratedReading, TarotCard, ApiResponse, CustomPosition, CustomSpreadDesign, SpreadChatMessage } from '../types';
+import type { BirthInfo, SajuAnalysis, SpreadType, IntegratedReading, TarotCard, ApiResponse, CustomPosition, CustomSpreadDesign, SpreadChatMessage, LoveStatus } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
@@ -206,7 +206,9 @@ export const aiApi = {
     includeAdviceCard?: boolean,
     partnerBirthInfo?: BirthInfo,
     partnerMbti?: string,
-    customPositions?: CustomPosition[]
+    customPositions?: CustomPosition[],
+    // 연애운 추가 리딩 (spreadType === 'love-followup'): 연애 상태와 이어 볼 운세 리딩
+    loveFollowup?: { loveStatus: LoveStatus; baseReadingId: string }
   ): Promise<IntegratedReading> => {
     const response = await api.post<ApiResponse<IntegratedReading>>('/ai/ai-reading', {
       question,
@@ -217,6 +219,7 @@ export const aiApi = {
       partnerBirthInfo,
       partnerMbti,
       customPositions,
+      ...(loveFollowup ?? {}),
     }).catch((error: unknown) => {
       // 서버가 거절·실패 안내를 보냈으면 그 문구를 그대로 보여준다.
       // 안내 없는 응답(중간 프록시 오류)·네트워크 오류는 그대로 던져, 저장된 결과를 찾는 복구가 처리하게 둔다

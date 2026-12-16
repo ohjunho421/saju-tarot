@@ -2,7 +2,14 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import Anthropic from '@anthropic-ai/sdk';
 import type { SajuAnalysis } from '../models/saju.model';
 import { SPREAD_POSITIONS } from '../models/tarot.model';
-import type { DrawnCard, SpreadType, EasyReading, EasyTone, EasySignal, CustomPosition } from '../models/tarot.model';
+import type { DrawnCard, SpreadType, EasyReading, EasyTone, EasySignal, CustomPosition, LoveStatus, FortuneDay } from '../models/tarot.model';
+
+// 연애운 추가 리딩의 맥락 (컨트롤러가 확인해서 넘긴다)
+export interface LoveFollowupContext {
+  status: LoveStatus;
+  day: FortuneDay;
+  baseLoveCard?: string;
+}
 import { sanitizeCustomPositions, cleanSpreadText } from '../utils/custom-spread';
 import { DateHelper } from '../utils/date-helper';
 import { ZodiacService } from './zodiac.service';
@@ -289,8 +296,8 @@ JSON 형식으로 답변:
   private normalizeSpreadType(value: unknown): SpreadType | null {
     if (typeof value !== 'string') return null;
     const normalized = value.trim().toLowerCase().replace(/[_\s]+/g, '-');
-    // 맞춤 배치는 대화로만 만든다 (추천 대상 아님)
-    if (normalized === 'custom') return null;
+    // 맞춤 배치는 대화로만, 연애운 추가 리딩은 운세 결과 화면에서만 시작한다 (추천 대상 아님)
+    if (normalized === 'custom' || normalized === 'love-followup') return null;
     return Object.prototype.hasOwnProperty.call(SPREAD_POSITIONS, normalized) ? normalized as SpreadType : null;
   }
 
@@ -575,7 +582,8 @@ JSON으로만 답하세요:
     userMbti?: string | null,
     partnerSajuAnalysis?: SajuAnalysis | null,
     partnerMbti?: string,
-    customPositions?: CustomPosition[]
+    customPositions?: CustomPosition[],
+    loveFollowup?: LoveFollowupContext
   ): Promise<{
     interpretation: string;
     elementalHarmony: string;
@@ -584,8 +592,9 @@ JSON으로만 답하세요:
     compatibilityReading?: string;
     easyReading?: EasyReading;
   }> {
-    // 내일의 운세는 날짜·절기·계절을 모두 내일 기준으로 본다
-    const dateContext = DateHelper.getCurrentDateContext(spreadType === 'tomorrow-fortune' ? 1 : 0);
+    // 내일의 운세(와 거기서 이어 본 연애운 추가 리딩)는 날짜·절기·계절을 모두 내일 기준으로 본다
+    const isTomorrow = spreadType === 'tomorrow-fortune' || loveFollowup?.day === '내일';
+    const dateContext = DateHelper.getCurrentDateContext(isTomorrow ? 1 : 0);
     const seasonalElement = DateHelper.getSeasonalElement(dateContext.season);
     const salList = (sajuAnalysis as any).sal as Array<{ name: string; description: string; effect: string; isPositive: boolean; location?: string }> | undefined;
 
@@ -626,7 +635,8 @@ JSON으로만 답하세요:
         includeAdviceCard,
         partnerSajuAnalysis: partnerSajuAnalysis || undefined,
         partnerMbti,
-        customPositions
+        customPositions,
+        loveFollowup
       });
 
       console.log('✅ 에이전틱 파이프라인 완료');
@@ -1115,6 +1125,7 @@ ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${for
     partnerSajuAnalysis?: SajuAnalysis;
     partnerMbti?: string;
     customPositions?: CustomPosition[];
+    loveFollowup?: LoveFollowupContext;
   }): Promise<{
     interpretation: string;
     elementalHarmony: string;
@@ -1123,7 +1134,7 @@ ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${for
     compatibilityReading?: string;
     easyReading?: EasyReading;
   }> {
-    const { analysisContext, sajuAnalysis, drawnCards, spreadType, question, userName, userMbti, salList, previousContext, dateContext, seasonalElement, includeAdviceCard, partnerSajuAnalysis, partnerMbti, customPositions } = params;
+    const { analysisContext, sajuAnalysis, drawnCards, spreadType, question, userName, userMbti, salList, previousContext, dateContext, seasonalElement, includeAdviceCard, partnerSajuAnalysis, partnerMbti, customPositions, loveFollowup } = params;
 
     // 맞춤 배치면 자리마다 무엇을 보는지 알려줘야 해석이 자리 의도에 맞는다
     const customSpreadSection = spreadType === 'custom' && customPositions?.length
@@ -1186,6 +1197,22 @@ ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${for
 - 하루의 럭키 아이템, 색상, 방향 등을 하나씩 추천하세요.
 ` : '';
 
+    // 오늘·내일의 운세 뒤에 이어 보는 연애운 추가 리딩 (연애 상태는 사용자가 골랐다)
+    const loveDay = loveFollowup?.day ?? '오늘';
+    const loveStatusGuide: Record<LoveFollowupContext['status'], string> = {
+      single: `지금 혼자인 사람이에요. 새로운 인연이 생기기 쉬운 장소·상황·사람 유형을 구체적으로 짚고, ${loveDay} 마음을 열어 두면 좋은 순간과 놓치기 쉬운 신호를 알려 주세요. 지난 연애를 떠올리게 하는 일이 있다면 그것도 다뤄 주세요.`,
+      crush: `지금 썸을 타거나 짝사랑 중인 사람이에요. 그 사람이 지금 어떤 마음일지, 먼저 다가가도 되는지, 연락하기 좋은 시간대(오전·점심·저녁·밤)와 첫마디 예시, 서두르면 안 되는 신호를 알려 주세요.`,
+      couple: `지금 연인이 있는 사람이에요. ${loveDay} 두 사람 사이의 분위기, 서운함이 생기기 쉬운 순간, 상대가 바라는 것, 건네면 좋은 말 한마디 예시, 함께하면 좋은 일을 알려 주세요.`,
+    };
+    const loveFollowupInstruction = loveFollowup ? `
+⚠️ 연애운 추가 리딩 지침 (매우 중요!):
+- 이 사람은 방금 ${loveDay}의 운세를 보고, 연애운을 더 깊게 보려고 카드를 세 장 더 뽑았어요.${loveFollowup.baseLoveCard ? ` 앞선 운세의 연애운 카드는 ${loveFollowup.baseLoveCard}였어요. 첫머리에서 그 카드가 말한 흐름을 한 문장으로 이어 받고, 이번 세 장이 그걸 더 자세히 보여 준다는 느낌으로 풀어 주세요.` : ''}
+- ${loveStatusGuide[loveFollowup.status]}
+- 세 카드는 각각 자리 이름(${mainCards.map(dc => dc.positionMeaning).join(', ')})의 뜻에 맞춰 해석하세요. 마지막 자리는 ${loveDay} 바로 해볼 수 있는 행동으로 끝내세요.
+- 이 리딩은 연애 이야기만 하세요. 금전운·총운은 다루지 마세요.
+- 반드시 ${loveDay} 날짜(${dateContext.solarDate}, ${dateContext.weekday})를 기준으로 말하세요. 관련 있는 신살(도화살, 홍염살 등)이 있으면 쉬운 말로 한 문장 짚어 주세요.
+` : '';
+
     // 별자리 정보
     const zodiacInfo = (sajuAnalysis as any).zodiac;
     const zodiacSection = zodiacInfo
@@ -1244,7 +1271,7 @@ ${mainCards.map((dc, i) => {
 ${adviceCard ? `조언 카드: ${adviceCard.card.nameKo}(${adviceCard.isReversed ? '역방향' : '정방향'}) - ${adviceCard.isReversed ? adviceCard.card.reversedMeaning : adviceCard.card.uprightMeaning}` : ''}
 
 [현재 시기] ${dateContext.month}월, ${dateContext.season}, ${dateContext.jieqi}, 계절 기운: ${seasonalElement}
-${dailyFortuneInstruction}
+${dailyFortuneInstruction}${loveFollowupInstruction}
 아래 JSON 형식으로만 응답하세요. 각 필드의 내용은 마크다운 없이 순수 텍스트로 작성하세요.
 ${userName ? `"${userName}님"이라고 자연스럽게 호칭하세요.` : '"당신"이라고 호칭하세요.'}
 역방향 카드는 반드시 역방향 의미로만 해석하세요.
@@ -1307,7 +1334,7 @@ ${easyCardTemplate}
   },
   "cardReadings": "${isDailyFortune
     ? `[작성 지침] 총운, 금전운, 연애운 순서로 각 운을 풀어 쓰세요. 운마다 첫머리에 이 운의 결론 한 문장, 카드 그림/상징 묘사 1~2문장을 두세요. 총운은 하루 흐름과 사주의 ${userElement} 기운·${fortuneDay} 절기(${dateContext.jieqi})의 관계만 짧게(250~300자). 금전운은 들어오는 돈, 나가는 돈과 조심할 상황·시간대, ${fortuneDay} 돈 문제를 결정해도 되는지, 금액이나 시간이 들어간 행동 하나를 담으세요(600~700자). 연애운은 연인이 있을 때, 썸·짝사랑일 때, 혼자일 때를 나눠 각각 ${fortuneDay} 어떤지와 해볼 것, 연락하기 좋은 때, 피하면 좋은 말이나 행동 하나를 담으세요(600~700자). 관련 있는 신살은 쉬운 말로 한 문장${userMbti ? ', 이 사람에게 맞는 조언은 유형 이름 없이' : ''}. 운 사이와 경우 사이에 줄바꿈(\\n\\n).`
-    : `${mainCards.map((dc, i) => `${i + 1}. ${dc.card.nameKo}(${dc.positionMeaning})${isChoiceQuestion && i < parsedChoices.length ? ` → "${parsedChoices[i]}"` : ''}`).join(', ')} 각 카드를 해석하되, 반드시 이 순서를 따르세요: (1) 이 카드가 지금 말하는 것 한 문장 (2) 카드 그림/상징 묘사 1~2문장 (3) 이 상징이 질문에 어떤 의미인지 일상 비유와 함께 해석 ${isChoiceQuestion ? '(해당 선택지와 연결하여 장단점 분석)' : ''} (4) '${callName}에게는'으로 시작하는, 지금 이 사람에게 맞춘 짧은 한 문장(성향 설명 없이) (5) 신살·오행 관계는 정말 자연스러울 때만 한 문장. 카드당 300~400자. 각 카드 해석 사이에 반드시 줄바꿈(\\n\\n)을 넣으세요.${isChoiceQuestion ? ' 마지막에 선택지 간 비교 총평을 추가하세요.' : ''}`}",
+    : `${mainCards.map((dc, i) => `${i + 1}. ${dc.card.nameKo}(${dc.positionMeaning})${isChoiceQuestion && i < parsedChoices.length ? ` → "${parsedChoices[i]}"` : ''}`).join(', ')} 각 카드를 해석하되, 반드시 이 순서를 따르세요: (1) 이 카드가 지금 말하는 것 한 문장 (2) 카드 그림/상징 묘사 1~2문장 (3) 이 상징이 질문에 어떤 의미인지 일상 비유와 함께 해석 ${isChoiceQuestion ? '(해당 선택지와 연결하여 장단점 분석)' : ''} (4) '${callName}에게는'으로 시작하는, 지금 이 사람에게 맞춘 짧은 한 문장(성향 설명 없이) (5) 신살·오행 관계는 정말 자연스러울 때만 한 문장. 카드당 ${loveFollowup ? '400~500' : '300~400'}자. 각 카드 해석 사이에 반드시 줄바꿈(\\n\\n)을 넣으세요.${isChoiceQuestion ? ' 마지막에 선택지 간 비교 총평을 추가하세요.' : ''}`}",
   "elementalHarmony": "${isDailyFortune
     ? `${fortuneDay}(${dateContext.solarDate})은 절기상 ${dateContext.jieqi} 시기로 ${seasonalElement}. 이 계절 기운이 사용자의 ${userElement} 일간과 어떻게 작용하는지 자연 비유로 설명.${zodiacInfo ? ` 별자리(${zodiacInfo.sign}, ${zodiacInfo.element} 원소)와 사주 오행의 동서양 에너지 조화도 함께 설명.` : ''} ${fortuneDay} 하루 특히 주의할 오행 에너지와 활용할 에너지를 구체적으로 안내 (300자).`
     : `현재 ${dateContext.season}(${seasonalElement} 기운)과 사용자의 ${userElement} 기운, 카드들의 오행이 어떻게 조화/충돌하는지 자연 비유로 설명.${zodiacInfo ? ` 서양 별자리(${zodiacInfo.sign})의 ${zodiacInfo.element} 원소와 동양 오행(${userElement})의 조화/보완 관계도 언급.` : ''} (300자).`}",
@@ -1331,6 +1358,7 @@ ${easyCardTemplate}
         case 'compatibility': maxTokens = 6000; break;
         case 'daily-fortune':
         case 'tomorrow-fortune': maxTokens = 8500; break; // 금전운·연애운을 깊게 (운당 600~700자)
+        case 'love-followup': maxTokens = 6500; break; // 연애운 세 장을 깊게 (카드당 400~500자)
         case 'three-card':
         case 'problem-solution':
         case 'two-card': maxTokens = 5000; break;

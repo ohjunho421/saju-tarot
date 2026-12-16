@@ -29,6 +29,8 @@ const SPREAD_PRICES: Partial<Record<SpreadType, number>> = {
   'six-months': 2900,
   custom: 2900,
   compatibility: COMPATIBILITY_PRICE,
+  // 오늘·내일의 운세 뒤에 이어 보는 연애운 추가 리딩 (하루 무료 대상 아님)
+  'love-followup': EXTRA_DAILY_PRICE,
 };
 
 /** 충전 단위 (결제 금액 = 지급 포인트) */

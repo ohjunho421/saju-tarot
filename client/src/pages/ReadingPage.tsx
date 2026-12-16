@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import type { BirthInfo, SajuAnalysis, SpreadType, IntegratedReading, CustomPosition } from '../types';
+import type { BirthInfo, SajuAnalysis, SpreadType, IntegratedReading, CustomPosition, LoveStatus, FortuneDay } from '../types';
 import BirthInfoForm from '../components/BirthInfoForm';
 import SajuResult from '../components/SajuResult';
 import TarotReading from '../components/TarotReading';
 import CardSelection from '../components/CardSelection';
+import { loveFollowupPositions } from '../components/cardSelectionConfig';
 import { sajuApi, authApi, aiApi, ReadingRejectedError, InsufficientPointsError } from '../services/api';
 import { clearPendingReading, loadPendingReading, savePendingReading, type PendingReading } from '../services/pendingReading';
 import { formatPoints, readingPrice, usePointsStore } from '../stores/points';
@@ -34,20 +35,41 @@ async function findSavedReading(pending: PendingReading): Promise<IntegratedRead
   return matches ? aiApi.getReadingById(latest.id) : null;
 }
 
+// 오늘·내일의 운세 결과에서 이어 보는 연애운 추가 리딩
+export interface LoveFollowupStart {
+  status: LoveStatus;
+  day: FortuneDay;
+  baseReadingId: string;
+  sajuAnalysis: SajuAnalysis;
+}
+
+const LOVE_STATUS_SHORT: Record<LoveStatus, string> = {
+  single: '혼자',
+  crush: '썸·짝사랑',
+  couple: '연인 있음',
+};
+
 interface ReadingPageProps {
   onComplete: (reading: IntegratedReading) => void;
   onBack: () => void;
+  // 있으면 생년월일·스프레드 고르기를 건너뛰고 바로 카드 세 장을 고른다
+  loveFollowup?: LoveFollowupStart;
 }
 
-export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
-  const [step, setStep] = useState<'birth' | 'saju' | 'tarot' | 'cardSelection'>('birth');
-  const [sajuAnalysis, setSajuAnalysis] = useState<SajuAnalysis | null>(null);
-  const [selectedSpread, setSelectedSpread] = useState<SpreadType | null>(null);
-  const [question, setQuestion] = useState<string>('');
+export default function ReadingPage({ onComplete, onBack, loveFollowup }: ReadingPageProps) {
+  const [step, setStep] = useState<'birth' | 'saju' | 'tarot' | 'cardSelection'>(loveFollowup ? 'cardSelection' : 'birth');
+  const [sajuAnalysis, setSajuAnalysis] = useState<SajuAnalysis | null>(loveFollowup?.sajuAnalysis ?? null);
+  const [selectedSpread, setSelectedSpread] = useState<SpreadType | null>(loveFollowup ? 'love-followup' : null);
+  // 연애운 추가 리딩의 질문은 기록 목록에 보이는 이름이다 (AI에 보내는 질문은 서버가 연애 상태로 만든다)
+  const [question, setQuestion] = useState<string>(
+    loveFollowup ? `${loveFollowup.day} 연애운 더 보기 (${LOVE_STATUS_SHORT[loveFollowup.status]})` : ''
+  );
   const [includeAdviceCard, setIncludeAdviceCard] = useState<boolean>(false);
   const [partnerBirthInfo, setPartnerBirthInfo] = useState<BirthInfo | undefined>(undefined);
   const [partnerMbti, setPartnerMbti] = useState<string | undefined>(undefined);
-  const [customPositions, setCustomPositions] = useState<CustomPosition[] | undefined>(undefined);
+  const [customPositions, setCustomPositions] = useState<CustomPosition[] | undefined>(
+    loveFollowup ? loveFollowupPositions(loveFollowup.status, loveFollowup.day) : undefined
+  );
   const [loading, setLoading] = useState(false);
   // 카드 해석을 기다리는 중 (사주 분석 로딩과 문구를 구분)
   const [interpreting, setInterpreting] = useState(false);
@@ -141,8 +163,9 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
     void waitForSavedReading();
   }, [waitForSavedReading]);
 
-  // 로그인한 사용자 정보 자동 로드
+  // 로그인한 사용자 정보 자동 로드 (연애운 추가 리딩은 방금 본 운세의 사주를 그대로 쓴다)
   useEffect(() => {
+    if (loveFollowup) return;
     const loadUserInfo = async () => {
       const token = localStorage.getItem('token');
       if (!token) {
@@ -167,7 +190,7 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
       }
     };
     loadUserInfo();
-  }, [onBack]);
+  }, [onBack, loveFollowup]);
 
   const handleBirthInfoSubmit = async (info: BirthInfo) => {
     setLoading(true);
@@ -212,7 +235,8 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
   };
 
   const handleCardSelectionComplete = async (selectedCards: { cardIndex: number; isReversed: boolean }[]) => {
-    if (!selectedSpread || !sajuAnalysis) return;
+    // 연애운 추가 리딩은 사주를 못 받았어도 보낸다 (서버가 저장된 사주로 채운다)
+    if (!selectedSpread || (!sajuAnalysis && !loveFollowup)) return;
 
     // 사용자가 카드를 모두 선택 완료 - 이제 AI 해석 시작
     setLoading(true);
@@ -232,12 +256,14 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
       const reading = await aiApi.getAIReading(
         question,
         selectedSpread,
-        sajuAnalysis,
+        sajuAnalysis ?? undefined,
         selectedCards,
         includeAdviceCard,
         partnerBirthInfo,
         partnerMbti,
-        customPositions
+        // 맞춤 배치만 자리를 보낸다. 연애운 추가 리딩의 자리는 서버가 연애 상태로 정한다
+        selectedSpread === 'custom' ? customPositions : undefined,
+        loveFollowup ? { loveStatus: loveFollowup.status, baseReadingId: loveFollowup.baseReadingId } : undefined
       );
 
       // 정상 완료 (복구 확인이 먼저 결과를 넘겼으면 건너뜀)
@@ -298,7 +324,9 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
           <button
             onClick={() => {
               setError(null);
-              if (step === 'tarot') {
+              if (loveFollowup) {
+                setStep('cardSelection');
+              } else if (step === 'tarot') {
                 setStep('saju');
               } else {
                 setStep('birth');
@@ -394,7 +422,7 @@ export default function ReadingPage({ onComplete, onBack }: ReadingPageProps) {
       <div className="text-center mt-8">
         <button
           onClick={() => {
-            if (step === 'birth') {
+            if (step === 'birth' || loveFollowup) {
               onBack();
             } else if (step === 'saju') {
               setStep('birth');

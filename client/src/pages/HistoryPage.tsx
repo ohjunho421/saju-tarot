@@ -18,6 +18,7 @@ const SPREAD_LABELS: Record<string, string> = {
   'daily-fortune': '오늘의 운세',
   'tomorrow-fortune': '내일의 운세',
   'custom': '맞춤 배치',
+  'love-followup': '연애운 더 보기',
 };
 
 interface HistoryPageProps {
