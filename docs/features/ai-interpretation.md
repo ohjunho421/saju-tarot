@@ -1,7 +1,7 @@
 ---
 feature: AI 해석
 status: active
-last_modified: 2026-12-10
+last_modified: 2026-12-16
 files:
   - server/src/services/ai.service.ts
   - server/src/data/day-master-traits.ts
@@ -36,7 +36,7 @@ Claude(먼저 호출)와 Gemini(Claude 실패 시) 두 AI를 사용해 타로 �
 - `analyzeQuestionAndRecommendSpread(question)` — 질문 분석 후 최적 스프레드 추천 (시기→six-months, 비교→two-card 등)
 - `InterpretationService.integrateInterpretation()` — 사주 오행 + 타로 카드 오행 연결 분석
 - `analyzeElementalConnection()` — 일간 오행과 카드 오행의 상생상극 분석
-- Gemini 모델: `gemini-2.5-flash` (primary), `gemini-2.5-pro` (fallback)
+- Gemini 모델(Claude 실패 시 예비): `gemini-3.5-flash-lite` (primary), `gemini-2.5-flash-lite` (fallback)
 - Claude: `CLAUDE_API_KEY` 또는 `ANTHROPIC_API_KEY` 환경변수 지원
 - Claude 모델: 리딩 본문(Step 1 분석·Step 2 긴 해석)은 `claude-opus-5-5`, 스프레드 추천·맞춤 배치·음성 대본·챗봇은 `claude-sonnet-5-5`. 모든 Claude 호출은 `askClaude(prompt, maxTokens, model)` 하나를 거친다
   - `claude-sonnet-4-5-20250929`는 2026-11-30 종료(404). 실패해도 Gemini로 넘어가 화면에는 티가 안 나므로, 모델 종료 일정은 Anthropic 모델 폐기 안내로 직접 확인한다
@@ -118,3 +118,4 @@ Claude(먼저 호출)와 Gemini(Claude 실패 시) 두 AI를 사용해 타로 �
 | 2026-12-09 | 리딩 본문(Step 1 분석·Step 2 긴 해석)의 Claude 모델을 Sonnet 4.5 → Opus 5.5로. 공용 호출 `askClaudeForReading`: 글 블록만 모음(생각 블록이 먼저 올 수 있음), 출력 한도 +8000, 거절·잘림은 Gemini로. 스프레드 추천·맞춤 배치·음성 대본·챗봇은 Sonnet 4.5 그대로. 로컬 키가 무효(401)라 실제 호출 확인은 배포 후 운영 로그로 | ai.service.ts | 리딩 글 품질이 아쉬워 모델을 올려 달라는 요청 |
 | 2026-12-10 | 남은 Claude 호출(스프레드 추천·맞춤 배치·음성 대본·챗봇)을 종료된 `claude-sonnet-4-5-20250929` → `claude-sonnet-5-5`로. 운영 로그상 11/30 이후 모든 Claude 호출이 404로 실패해 리딩·챗봇이 전부 Gemini로 돌았고, Gemini도 503이면 단순 예비 프롬프트로 리딩을 만들거나 챗봇이 실패했다. Claude 호출을 `askClaude` 하나로 모아 글 블록만 모으기·생각 단계 여유 +8000·거절/잘림은 Gemini로를 모든 곳에 적용. 음성 대본 30초·재시도 1회는 그대로 | ai.service.ts | 종료된 모델로 Claude가 한 번도 쓰이지 않던 문제 |
 | 2026-12-10 | 리딩의 최근 리딩 3개 조회(`toPreviousReading`·조회 쿼리)를 `utils/previous-reading.ts`의 `findRecentReadings`로 옮겨 챗봇과 공유. 리딩 쪽 기준(오늘·내일의 운세 제외, 최근 3개)은 그대로. `chatAboutReading`에 [최근 상담 이력]·대화 10개 추가(상세: chatbot.md) | ai-interpretation.controller.ts, utils/previous-reading.ts(신규), ai.service.ts | 챗봇이 지난 리딩을 기억하게 해 달라는 요청 |
+| 2026-12-16 | 리딩 말투를 상담사 구어체로(~거든요·~잖아요 허용, 보고서 말투 금지), 오늘·내일 운세는 총운 짧게·금전운/연애운 깊게(운당 600~700자, 돈 들어오고 나가는 때·연인/썸/혼자별 조언), 내일 운세 maxTokens 8500, 예비 프롬프트에도 같은 규칙 | ai.service.ts | 리딩이 딱딱하다·돈과 연애를 더 깊게 보고 싶다는 피드백 |

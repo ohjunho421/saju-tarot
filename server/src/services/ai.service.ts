@@ -31,6 +31,9 @@ function formatPreviousReadings(previous: PreviousReading[]): string {
 // 리딩·챗봇 공통 문체 규칙 (타로 초보자 눈높이 + AI 말투 제거)
 const PLAIN_LANGUAGE_RULES = `⚠️ 쉬운 말 규칙 (가장 중요! 타로를 처음 보는 사람도 한 번에 이해해야 합니다):
 - 말투는 친근한 "~해요"체로 통일하세요. "~습니다"체와 섞지 마세요.
+- 상담사가 마주 앉아 이야기하듯 편한 구어체로 쓰세요. "~거든요", "~잖아요", "~더라고요", "~해 봐요"처럼 말할 때 쓰는 어미를 자연스럽게 섞되, 같은 어미를 연달아 쓰지 마세요.
+- 보고서처럼 딱딱한 표현은 쓰지 마세요. "~할 필요가 있어요", "~하는 것이 좋아요", "~를 의미해요", "~에 해당해요", "~측면에서", "~적인 부분", "~에 있어서"는 "~하면 좋아요", "~라는 뜻이에요"처럼 말하듯 바꾸세요. "주의 필요."처럼 명사로 끝나는 문장도 쓰지 마세요.
+- 반말, "~당", "~용" 같은 애교 말투, 인터넷 줄임말은 쓰지 마세요.
 - 결론부터 말하세요. 문단의 첫 문장에 핵심을 두고 설명은 그 뒤에 붙이세요.
 - 한 문장에는 한 가지 이야기만 담고, 문장은 짧게 쓰세요.
 - 전문용어(일간, 오행, 상생, 상극, 신살, 절기, 정방향/역방향 등)는 꼭 필요할 때만 쓰고, 쓰면 바로 괄호로 쉽게 풀어주세요. 예: "일간(태어난 날의 기운으로, 나 자신을 뜻해요)"
@@ -710,7 +713,8 @@ ${adviceCard ? `조언: ${adviceCard.card.nameKo}(${adviceCard.isReversed ? '역
 아래 JSON으로만 응답하세요. 마크다운 금지. ${userName ? `"${userName}님" 호칭.` : ''} 역방향 카드는 역방향 의미로만 해석. 솔직하게.
 가독성: 문단 사이에 줄바꿈(\\n\\n)을 넣고, 한 문단은 2~3문장까지만.
 리딩 흐름: 공감(이 상황에서 느꼈을 마음) → 카드가 하는 말 → 구체적으로 해볼 행동. 일간·별자리·MBTI 같은 성향 이름이나 성격 설명은 리딩에 쓰지 말고, 어떤 마음일지 헤아리고 조언을 맞추는 데만 쓰기.
-문장: 모두 "~해요"체, 한 문장 50자 안팎, 마크다운 기호(**, #) 금지.
+문장: 모두 "~해요"체, 한 문장 50자 안팎, 마크다운 기호(**, #) 금지. 상담사가 마주 앉아 말하듯 편한 구어체로("~거든요", "~잖아요"도 자연스럽게). "~할 필요가 있어요", "~를 의미해요" 같은 보고서 말투 금지.${spreadType === 'daily-fortune' || spreadType === 'tomorrow-fortune' ? `
+${spreadType === 'tomorrow-fortune' ? '내일' : '오늘'}의 운세: 총운은 짧게, 금전운과 연애운을 깊게. 금전운은 들어오는 돈·나가는 돈·돈 문제를 결정해도 되는지·금액이나 시간이 들어간 행동 하나. 연애운은 연인이 있을 때·썸이나 짝사랑일 때·혼자일 때로 나눠 연락하기 좋은 때와 피하면 좋은 말이나 행동까지.` : ''}
 카드 해석: (1) 카드 그림/상징 묘사 먼저 (2) 질문과의 연결 (3) 이 사람 성향에 비춘 의미 (4) 사주 용어 연결은 자연스러울 때만.
 
 ${JSON_GUIDE_RULES}
@@ -1168,14 +1172,17 @@ ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${for
     const fortuneDay = spreadType === 'tomorrow-fortune' ? '내일' : '오늘';
     const dailyFortuneInstruction = isDailyFortune ? `
 ⚠️ ${fortuneDay}의 운세 특별 지침 (매우 중요!):
-- 이것은 ${fortuneDay} 하루의 운세입니다. 총운/금전운/연애운 3가지를 깊이 있게 해석하세요.${fortuneDay === '내일' ? `
+- 이것은 ${fortuneDay} 하루의 운세예요. 총운은 하루 흐름만 짧게 짚고, 금전운과 연애운을 깊고 구체적으로 풀어 주세요. 사람들이 오늘·내일 운세에서 제일 궁금해하는 게 돈과 연애예요.
+- 질문에서 특정 운(예: 연애, 돈)을 물었다면 그 운을 가장 깊게 다루세요.${fortuneDay === '내일' ? `
 - 사용자는 오늘 미리 내일을 보고 있어요. "내일은", "내일 하루"처럼 말하고, 내일을 준비하는 마음으로 오늘 밤이나 내일 아침에 챙길 일을 알려주세요.` : ''}
 - 반드시 ${fortuneDay} 날짜(${dateContext.solarDate}, ${dateContext.weekday})와 그날의 절기(${dateContext.jieqi})를 언급하세요.
-- 절기의 기운이 사용자의 사주(일간: ${sajuAnalysis.dayMaster}, ${userElement})와 어떤 영향을 주고받는지 구체적으로 설명하세요.
-  예: "${fortuneDay}은 절기상 ${dateContext.jieqi} 시기로, ${seasonalElement}. 이 기운이 ${userName ? userName + '님의' : '당신의'} ${userElement} 일간과 만나 [상생/상극/비화] 관계를 형성하여 [구체적 영향]이 있어요."
+- 절기의 기운이 사용자의 사주(일간: ${sajuAnalysis.dayMaster}, ${userElement})와 어떤 영향을 주고받는지 쉬운 말로 짚어 주세요. "상생", "상극", "비화" 같은 말 대신 "힘을 보태 주는 날", "살짝 부딪히는 날"처럼 풀어 쓰세요.
+  예: "${fortuneDay}은 절기상 ${dateContext.jieqi} 무렵이라 ${seasonalElement}예요. ${userName ? userName + '님' : '당신'}에게는 [힘을 보태 주는/살짝 부딪히는] 기운이라, [하루에 생길 일]이 생기기 쉬워요."
 - 12신살 중 ${fortuneDay}과 관련된 신살이 있으면 반드시 언급하세요. 예: "도화살이 있어 ${fortuneDay} 이성과의 만남에서 매력이 배가될 수 있어요."
 - ${userMbti ? `MBTI ${userMbti} 성향을 조언에 반영하되 유형 이름은 말하지 마세요. 예: "${fortuneDay}은 [구체적 상황]에서 [구체적 조언]해 보면 좋을 것 같아요."` : ''}
 - 각 운(총운/금전운/연애운)별로 좋은 점과 주의할 점을 모두 알려주세요.
+- 금전운은 이렇게 깊게 보세요: 들어오는 돈(월급 말고도 용돈·환급·부수입·일로 생기는 기회), 나가는 돈(지출이 새기 쉬운 상황과 시간대, 예: 퇴근길 충동구매, 모임 계산), ${fortuneDay} 돈 문제를 결정해도 되는지(큰 구매·계약·투자·돈 빌려주기는 해도 되는지, 미루는 게 나은지), 그리고 금액이나 시간이 들어간 구체적인 행동. 예: "${fortuneDay}은 3만 원 넘는 결제는 하룻밤 자고 결정해 봐요."
+- 연애운은 이렇게 깊게 보세요: 연인이 있다면 ${fortuneDay} 대화 분위기, 서운함이 생기기 쉬운 순간, 건네면 좋은 말 한마디. 썸이나 짝사랑 중이라면 연락하기 좋은 때(오전, 저녁 등)와 먼저 다가가도 되는지. 혼자라면 새로운 만남이 생기기 쉬운 장소나 상황. 마지막으로 ${fortuneDay} 피하면 좋은 말이나 행동 하나. 이 사람의 연애 상태는 모르니 세 경우를 짧게라도 모두 다뤄 주세요.
 - 하루의 럭키 아이템, 색상, 방향 등을 하나씩 추천하세요.
 ` : '';
 
@@ -1278,7 +1285,8 @@ ${PLAIN_LANGUAGE_RULES}
 - 별자리·MBTI 특성은 카드 해석에서 꺼내지 말고, 이 사람의 마음을 헤아리고 조언을 맞추는 데만 쓰세요.
 ${isChoiceQuestion ? `\n⚠️ 선택지 질문 해석 방식:\n- 각 카드가 어떤 선택지를 대표하는지 명확히 밝히세요.\n- 각 선택지의 장단점을 카드를 통해 구체적으로 설명하세요.\n- 마지막에 "종합적으로 어떤 선택이 더 유리한지" 명확한 조언을 제시하세요.\n` : ''}
 ⚠️ 쓰기 전 마지막 확인 (모든 필드에 적용):
-- 모든 문장을 "~해요", "~예요", "~이에요"로 끝내세요. "~합니다", "~입니다", "~습니다"로 끝나는 문장은 하나도 없어야 해요.
+- 모든 문장을 "~해요", "~예요", "~이에요", "~거든요", "~잖아요"처럼 "요"로 끝나는 해요체로 끝내세요. "~합니다", "~입니다", "~습니다"로 끝나는 문장은 하나도 없어야 해요.
+- 소리 내어 읽었을 때 상담사가 말하는 것처럼 들리는지 확인하세요. 보고서나 안내문처럼 들리는 문장은 말하듯 고치세요.
 - 한 문장은 50자 안팎으로 쓰세요. 쉼표나 "~하고, ~하며"로 길게 잇지 말고 마침표로 끊으세요.
 - 별표 두 개(**)로 감싸는 굵은 글씨나 # 같은 마크다운 기호는 쓰지 마세요. 화면에 기호가 그대로 보여요. 카드 이름 앞의 "1." 번호는 괜찮아요.
 ${isDailyFortune
@@ -1288,7 +1296,7 @@ ${isDailyFortune
 ${JSON_GUIDE_RULES}
 {
   "summary": "${isDailyFortune
-    ? `${userName ? userName + '님' : ''}에게 전하는 ${fortuneDay === '내일' ? '내일을 미리 알려 주는' : '오늘의'} 인사(${dateContext.solarDate} ${dateContext.weekday}) + ${fortuneDay}의 절기(${dateContext.jieqi})와 사주의 관계를 간단히 언급 + ${fortuneDay}의 전체적인 운세 핵심 한 줄 요약 + ${fortuneDay} 이 사람이 느낄 법한 마음을 알아주는 한 문장 + ${fortuneDay} 해볼 일 한 가지 (성향 설명 없이, 300~350자).${analysisContext.previousLink ? ` 사전 분석에서 찾은 이전 상담 연결(${analysisContext.previousLink})을 ${fortuneDay}의 운세와 자연스럽게 이어가세요.` : ''} 예: "안녕하세요! ${fortuneDay}은 절기상 ${dateContext.jieqi} 시기로, ${seasonalElement}. ${userName ? userName + '님의' : '당신의'} ${userElement} 기운과 [상생/상극] 관계를 이루어..." 인사와 결론 사이에 줄바꿈을 넣으세요.`
+    ? `${userName ? userName + '님' : ''}에게 전하는 ${fortuneDay === '내일' ? '내일을 미리 알려 주는' : '오늘의'} 인사(${dateContext.solarDate} ${dateContext.weekday}) + ${fortuneDay}의 절기(${dateContext.jieqi})와 사주의 관계를 간단히 언급 + ${fortuneDay}의 전체적인 운세 핵심 한 줄 요약 + ${fortuneDay} 이 사람이 느낄 법한 마음을 알아주는 한 문장 + ${fortuneDay} 해볼 일 한 가지 (성향 설명 없이, 300~350자).${analysisContext.previousLink ? ` 사전 분석에서 찾은 이전 상담 연결(${analysisContext.previousLink})을 ${fortuneDay}의 운세와 자연스럽게 이어가세요.` : ''} 예: "안녕하세요! ${fortuneDay}은 절기상 ${dateContext.jieqi} 무렵이라 ${seasonalElement}예요. ${userName ? userName + '님' : '당신'}에게는 [힘을 보태 주는/살짝 부딪히는] 기운이라..." 인사와 결론 사이에 줄바꿈을 넣으세요.`
     : `${userName ? userName + '님' : ''}에게 전하는 인사 + ① 공감(이 상황에서 느꼈을 마음을 알아주는 짧은 문장 2개, 성향 설명 없이) + 줄바꿈 + ② 카드가 말하는 핵심 결론 한 문장 + 이유 한 문장 + 줄바꿈 + ③ 오늘이나 이번 주에 해볼 구체적인 행동 한두 개 (300~350자). ${analysisContext.previousLink ? `사전 분석에서 찾은 이전 상담 연결(${analysisContext.previousLink})이 있으니 ②에서 그때 카드·결론과 오늘 카드의 흐름을 이어가세요.` : ''} 분석 계획의 '해석 방향'과 '전체 톤'을 반영하여 명확한 결론을 제시하세요. 모호하지 않게! 세 문단 사이에 줄바꿈을 넣으세요.`}",
   "easyReading": {
     "headline": "질문에 대한 한 줄 결론. 20자 이내의 쉬운 말 (예: 서두르지 말고 한 달만 지켜보세요)",
@@ -1298,13 +1306,13 @@ ${easyCardTemplate}
     ]
   },
   "cardReadings": "${isDailyFortune
-    ? `[작성 지침] 총운, 금전운, 연애운 순서로 각 운을 풀어 쓰세요. 운마다 이 운의 결론 한 문장, 카드 그림/상징 묘사 1~2문장, 이 카드가 ${fortuneDay} 이 운에서 뜻하는 바를 일상 비유로, 사주의 ${userElement} 기운과 ${fortuneDay} 절기(${dateContext.jieqi})의 관계, 관련 있는 신살${userMbti ? ', 이 사람에게 맞는 구체적 조언(유형 이름 없이)' : ''}을 담으세요. 운마다 400~500자, 운 사이에 줄바꿈(\\n\\n).`
+    ? `[작성 지침] 총운, 금전운, 연애운 순서로 각 운을 풀어 쓰세요. 운마다 첫머리에 이 운의 결론 한 문장, 카드 그림/상징 묘사 1~2문장을 두세요. 총운은 하루 흐름과 사주의 ${userElement} 기운·${fortuneDay} 절기(${dateContext.jieqi})의 관계만 짧게(250~300자). 금전운은 들어오는 돈, 나가는 돈과 조심할 상황·시간대, ${fortuneDay} 돈 문제를 결정해도 되는지, 금액이나 시간이 들어간 행동 하나를 담으세요(600~700자). 연애운은 연인이 있을 때, 썸·짝사랑일 때, 혼자일 때를 나눠 각각 ${fortuneDay} 어떤지와 해볼 것, 연락하기 좋은 때, 피하면 좋은 말이나 행동 하나를 담으세요(600~700자). 관련 있는 신살은 쉬운 말로 한 문장${userMbti ? ', 이 사람에게 맞는 조언은 유형 이름 없이' : ''}. 운 사이와 경우 사이에 줄바꿈(\\n\\n).`
     : `${mainCards.map((dc, i) => `${i + 1}. ${dc.card.nameKo}(${dc.positionMeaning})${isChoiceQuestion && i < parsedChoices.length ? ` → "${parsedChoices[i]}"` : ''}`).join(', ')} 각 카드를 해석하되, 반드시 이 순서를 따르세요: (1) 이 카드가 지금 말하는 것 한 문장 (2) 카드 그림/상징 묘사 1~2문장 (3) 이 상징이 질문에 어떤 의미인지 일상 비유와 함께 해석 ${isChoiceQuestion ? '(해당 선택지와 연결하여 장단점 분석)' : ''} (4) '${callName}에게는'으로 시작하는, 지금 이 사람에게 맞춘 짧은 한 문장(성향 설명 없이) (5) 신살·오행 관계는 정말 자연스러울 때만 한 문장. 카드당 300~400자. 각 카드 해석 사이에 반드시 줄바꿈(\\n\\n)을 넣으세요.${isChoiceQuestion ? ' 마지막에 선택지 간 비교 총평을 추가하세요.' : ''}`}",
   "elementalHarmony": "${isDailyFortune
     ? `${fortuneDay}(${dateContext.solarDate})은 절기상 ${dateContext.jieqi} 시기로 ${seasonalElement}. 이 계절 기운이 사용자의 ${userElement} 일간과 어떻게 작용하는지 자연 비유로 설명.${zodiacInfo ? ` 별자리(${zodiacInfo.sign}, ${zodiacInfo.element} 원소)와 사주 오행의 동서양 에너지 조화도 함께 설명.` : ''} ${fortuneDay} 하루 특히 주의할 오행 에너지와 활용할 에너지를 구체적으로 안내 (300자).`
     : `현재 ${dateContext.season}(${seasonalElement} 기운)과 사용자의 ${userElement} 기운, 카드들의 오행이 어떻게 조화/충돌하는지 자연 비유로 설명.${zodiacInfo ? ` 서양 별자리(${zodiacInfo.sign})의 ${zodiacInfo.element} 원소와 동양 오행(${userElement})의 조화/보완 관계도 언급.` : ''} (300자).`}",
   "practiceAdvice": "${isDailyFortune
-    ? `${fortuneDay} 하루 실천할 수 있는 구체적 조언을 총운/금전운/연애운별로 정리. 럭키 컬러, 럭키 아이템, 좋은 방위 등을 하나씩 추천. 강한 오행(${sajuAnalysis.strongElements.join(',')}) 활용법 + 약한 오행(${sajuAnalysis.weakElements.join(',')}) 보완법 포함 (400자)`
+    ? `${fortuneDay} 하루 실천할 수 있는 구체적 조언을 총운/금전운/연애운별로 정리. 금전운·연애운 조언은 언제(아침, 점심, 퇴근길, 저녁 등) 무엇을 할지 보이게. 럭키 컬러, 럭키 아이템, 좋은 방위 등을 하나씩 추천. 강한 오행(${sajuAnalysis.strongElements.join(',')}) 활용법 + 약한 오행(${sajuAnalysis.weakElements.join(',')}) 보완법 포함 (450자)`
     : `카드별 구체적 실천 방법을 각각 줄바꿈으로 구분하여 작성(언제·무엇을 할지 보이게, 이 사람에게 와닿는 방식으로. [일간 성향]의 '와닿는 말 방식' 참고) + 강한 오행(${sajuAnalysis.strongElements.join(',')}) 활용법 + 약한 오행(${sajuAnalysis.weakElements.join(',')}) 보완법 (350자)`}"${includeAdviceCard && adviceCard ? `,
   "adviceCardReading": "조언 카드 ${adviceCard.card.nameKo}의 그림/상징을 먼저 설명하고, 그 메시지가 현재 상황에서 어떤 실천 조언이 되는지 서술 (250자)"` : ''}${userMbti ? `,
   "mbtiAdvice": "분석 계획의 MBTI 인사이트를 바탕으로, ${userMbti} 타입이 이 상황에서 주의할 점과 강점 활용법 (200자)"` : ''}${partnerSajuAnalysis ? `,
@@ -1322,7 +1330,7 @@ ${easyCardTemplate}
         case 'saju-custom': maxTokens = 7000; break;
         case 'compatibility': maxTokens = 6000; break;
         case 'daily-fortune':
-        case 'tomorrow-fortune': maxTokens = 7000; break;
+        case 'tomorrow-fortune': maxTokens = 8500; break; // 금전운·연애운을 깊게 (운당 600~700자)
         case 'three-card':
         case 'problem-solution':
         case 'two-card': maxTokens = 5000; break;
