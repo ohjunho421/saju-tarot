@@ -8,6 +8,9 @@
  * - PAID_MODE 없음 또는 off : 모든 리딩이 무료다(유료 전환 전과 같다). 충전도 열리지 않는다.
  * - PAID_MODE_TEST_EMAILS   : 쉼표로 구분한 이메일. off 상태에서도 이 계정들만 유료 흐름(요금·충전)을 쓴다.
  *                             결제사 심사용 계정과 출시 전 점검에 쓴다.
+ * - OWNER_EMAILS            : 쉼표로 구분한 이메일. 서비스 주인 계정이라 PAID_MODE=on이어도 요금 없이 쓴다
+ *                             (포인트 차감·하루 무료 기록 없음, 충전도 열리지 않는다). 위 두 설정보다 먼저 본다.
+ *                             저장소가 공개라 이메일은 코드가 아니라 환경변수에만 둔다.
  *
  * 자세한 내용: docs/features/payment.md
  */
@@ -16,18 +19,25 @@ export function isPaidModeOn(): boolean {
   return (process.env.PAID_MODE ?? '').trim().toLowerCase() === 'on';
 }
 
-function testEmails(): Set<string> {
+function emailSet(value: string | undefined): Set<string> {
   return new Set(
-    (process.env.PAID_MODE_TEST_EMAILS ?? '')
+    (value ?? '')
       .split(',')
       .map((email) => email.trim().toLowerCase())
       .filter(Boolean),
   );
 }
 
+/** 서비스 주인 계정인가 (요금 없이 쓴다) */
+export function isOwnerEmail(email: string | undefined | null): boolean {
+  if (typeof email !== 'string') return false;
+  return emailSet(process.env.OWNER_EMAILS).has(email.trim().toLowerCase());
+}
+
 /** 이 회원에게 요금과 충전을 적용하는가 */
 export function isPaidFor(email: string | undefined | null): boolean {
+  if (isOwnerEmail(email)) return false;
   if (isPaidModeOn()) return true;
   if (typeof email !== 'string') return false;
-  return testEmails().has(email.trim().toLowerCase());
+  return emailSet(process.env.PAID_MODE_TEST_EMAILS).has(email.trim().toLowerCase());
 }

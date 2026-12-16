@@ -35,16 +35,35 @@ async function resolveLoveFollowup(userId: string, loveStatus: unknown, baseRead
       spreadType: { in: ['daily-fortune', 'tomorrow-fortune'] },
       createdAt: { gte: new Date(Date.now() - LOVE_FOLLOWUP_MAX_AGE_MS) },
     },
-    select: { spreadType: true, drawnCards: true },
+    select: { spreadType: true, drawnCards: true, interpretation: true, easyReading: true },
   });
   if (!base) return null;
   const cards = Array.isArray(base.drawnCards) ? (base.drawnCards as any[]) : [];
+  const cardText = (dc: any): string =>
+    typeof dc?.card?.nameKo === 'string' ? `${dc.card.nameKo}${dc.isReversed ? '(역방향)' : ''}` : '';
   const loveCard = cards.find((dc) => dc?.positionMeaning === '연애운');
-  const cardName = typeof loveCard?.card?.nameKo === 'string' ? loveCard.card.nameKo : '';
+  const baseCards = cards
+    .filter((dc) => typeof dc?.positionMeaning === 'string' && cardText(dc))
+    .map((dc) => `${dc.positionMeaning}: ${cardText(dc)}`)
+    .join(', ');
+
+  // 앞선 운세 리딩의 요약과 연애운 해석 (interpretation은 "요약 ===CARD_DETAILS=== 상세" 형식)
+  const [summaryPart, detailPart = ''] = (base.interpretation ?? '').split('===CARD_DETAILS===');
+  const loveIndex = detailPart.lastIndexOf('연애운');
+  let baseLoveReading = loveIndex >= 0 ? cleanSpreadText(detailPart.slice(loveIndex), 900) : '';
+  if (!baseLoveReading) {
+    const easyCards = Array.isArray((base.easyReading as any)?.cards) ? (base.easyReading as any).cards : [];
+    const easyLove = easyCards.find((c: any) => c?.position === '연애운');
+    if (easyLove) baseLoveReading = cleanSpreadText([easyLove.oneLine, easyLove.forMe, easyLove.action].filter((t) => typeof t === 'string').join(' '), 600);
+  }
+
   return {
     status: loveStatus,
     day: base.spreadType === 'tomorrow-fortune' ? '내일' : '오늘',
-    baseLoveCard: cardName ? `${cardName}${loveCard.isReversed ? '(역방향)' : ''}` : undefined,
+    baseLoveCard: cardText(loveCard) || undefined,
+    baseCards: baseCards || undefined,
+    baseSummary: cleanSpreadText(summaryPart, 500) || undefined,
+    baseLoveReading: baseLoveReading || undefined,
   };
 }
 
