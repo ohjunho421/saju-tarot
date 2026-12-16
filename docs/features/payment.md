@@ -1,7 +1,7 @@
 ---
 feature: 포인트 충전 결제 (포트원 V2)
 status: active
-last_modified: 2026-11-23
+last_modified: 2026-12-16
 files:
   - server/src/controllers/payment.controller.ts
   - server/src/routes/payment.routes.ts
@@ -30,6 +30,7 @@ tags: [결제, 포트원, PortOne, 충전, 웹훅, 환불, 금액검증]
 | `PORTONE_WEBHOOK_SECRET` | 웹훅 시크릿 `whsec_...` (교체 중에는 쉼표로 두 개까지) |
 | `PAID_MODE` | `on`이면 모든 회원에게 요금 적용. 없거나 다른 값이면 모든 리딩 무료, 충전 닫힘 |
 | `PAID_MODE_TEST_EMAILS` | 쉼표로 구분한 이메일. `PAID_MODE`가 꺼져 있어도 이 계정만 요금·충전 적용 (심사·점검용) |
+| `OWNER_EMAILS` | 쉼표로 구분한 이메일. 서비스 주인 계정이라 `PAID_MODE=on`이어도 요금 없이 쓴다 (차감·하루 무료 기록·충전 없음). 위 두 설정보다 먼저 본다. 로그인 토큰에 이메일이 있어야 해서 이메일로 가입한 계정만 해당 |
 
 - 앞의 세 개 중 하나라도 없으면 결제 API가 503을 돌려준다(리딩·잔액 기능은 그대로 동작).
 - `PORTONE_WEBHOOK_SECRET`이 없으면 웹훅을 받지 않는다(503). 로컬 개발에서만 `ALLOW_UNSIGNED_WEBHOOK=1`로 서명 없이 받을 수 있다 — 운영에는 절대 넣지 않는다.
@@ -122,3 +123,4 @@ Railway는 `prisma db push`로 스키마를 맞춘다. 새 테이블·칸(`Payme
 | 2026-11-17 | 유료 전환 스위치(`PAID_MODE`, `PAID_MODE_TEST_EMAILS`) 추가 | `paid-mode.ts`, `ai-interpretation.controller.ts`, `payment.controller.ts`, `point.controller.ts`, 화면 표시 조건 | 심사 전에 배포해도 기존 회원의 리딩이 막히지 않게 |
 | 2026-11-17 | 결제사 심사 준비 사항 기록 | `payment.md` | 포트원 콘솔의 가입비·요건, 운세 업종 안내 확인 |
 | 2026-11-16 | 결제 채널 확인, 시크릿 없으면 웹훅 기본 거부, 취소 회수를 행 잠금으로, 지급 직후 취소 경쟁 처리, 부분 취소는 수동 확인 | `payment.controller.ts`, `portone.ts`, `point.service.ts` | 보안 리뷰 |
+| 2026-12-16 | 주인 계정 무료(`OWNER_EMAILS`) 추가 — 저장소가 공개라 이메일은 환경변수에만 둔다 | `paid-mode.ts`, `server/.env.example` | 주인 계정은 결제 없이 쓰기 |

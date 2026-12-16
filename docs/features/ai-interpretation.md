@@ -120,3 +120,4 @@ Claude(먼저 호출)와 Gemini(Claude 실패 시) 두 AI를 사용해 타로 �
 | 2026-12-10 | 리딩의 최근 리딩 3개 조회(`toPreviousReading`·조회 쿼리)를 `utils/previous-reading.ts`의 `findRecentReadings`로 옮겨 챗봇과 공유. 리딩 쪽 기준(오늘·내일의 운세 제외, 최근 3개)은 그대로. `chatAboutReading`에 [최근 상담 이력]·대화 10개 추가(상세: chatbot.md) | ai-interpretation.controller.ts, utils/previous-reading.ts(신규), ai.service.ts | 챗봇이 지난 리딩을 기억하게 해 달라는 요청 |
 | 2026-12-16 | 리딩 말투를 상담사 구어체로(~거든요·~잖아요 허용, 보고서 말투 금지), 오늘·내일 운세는 총운 짧게·금전운/연애운 깊게(운당 600~700자, 돈 들어오고 나가는 때·연인/썸/혼자별 조언), 내일 운세 maxTokens 8500, 예비 프롬프트에도 같은 규칙 | ai.service.ts | 리딩이 딱딱하다·돈과 연애를 더 깊게 보고 싶다는 피드백 |
 | 2026-12-16 | 연애운 더 보기 지침(연애 상태별 안내, 앞선 연애운 카드 이어 받기, 카드당 400~500자, maxTokens 6500), 내일 운세에서 이어 보면 날짜를 내일로 | ai.service.ts | 연애운 추가 리딩 |
+| 2026-12-16 | 연애운 더 보기가 앞선 운세 리딩(세 카드·요약·연애운 해석)을 분석·해석·예비 프롬프트 모두에 넘겨 이어서 해석, previousLink를 반드시 채우게 함. 사주·별자리·MBTI 페르소나는 기존대로 반영 | ai.service.ts, ai-interpretation.controller.ts | 추가 리딩이 앞선 리딩과 이어져야 한다는 요청 |

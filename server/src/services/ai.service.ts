@@ -8,7 +8,21 @@ import type { DrawnCard, SpreadType, EasyReading, EasyTone, EasySignal, CustomPo
 export interface LoveFollowupContext {
   status: LoveStatus;
   day: FortuneDay;
-  baseLoveCard?: string;
+  baseLoveCard?: string;     // 앞선 운세의 연애운 카드 (예: "컵 2(역방향)")
+  baseCards?: string;        // 앞선 운세의 세 카드 (총운·금전운·연애운)
+  baseSummary?: string;      // 앞선 운세 리딩의 요약
+  baseLoveReading?: string;  // 앞선 운세 리딩의 연애운 해석
+}
+
+// 연애운 추가 리딩이 이어 받을 앞선 운세 리딩 (분석·해석·예비 프롬프트가 같은 내용을 쓴다)
+function formatLoveFollowupBase(loveFollowup: LoveFollowupContext): string {
+  const lines = [
+    `[앞서 본 ${loveFollowup.day}의 운세 — 이번 리딩은 이 운세의 연애운을 이어서 더 깊게 보는 것]`,
+    loveFollowup.baseCards ? `뽑은 카드: ${loveFollowup.baseCards}` : '',
+    loveFollowup.baseSummary ? `요약: ${loveFollowup.baseSummary}` : '',
+    loveFollowup.baseLoveReading ? `연애운 해석: ${loveFollowup.baseLoveReading}` : '',
+  ];
+  return lines.filter(Boolean).join('\n');
 }
 import { sanitizeCustomPositions, cleanSpreadText } from '../utils/custom-spread';
 import { DateHelper } from '../utils/date-helper';
@@ -610,6 +624,7 @@ JSON으로만 답하세요:
       userMbti,
       salList: salList || undefined,
       previousContext,
+      loveFollowup,
       dateContext,
       seasonalElement,
       partnerSajuAnalysis: partnerSajuAnalysis || undefined,
@@ -655,7 +670,8 @@ JSON으로만 답하세요:
         salList,
         dateContext,
         seasonalElement,
-        partnerSajuAnalysis: partnerSajuAnalysis || undefined
+        partnerSajuAnalysis: partnerSajuAnalysis || undefined,
+        loveFollowup
       });
     }
   }
@@ -674,13 +690,14 @@ JSON으로만 답하세요:
     dateContext: { month: number; season: string; jieqi: string };
     seasonalElement: string;
     partnerSajuAnalysis?: SajuAnalysis;
+    loveFollowup?: LoveFollowupContext;
   }): Promise<{
     interpretation: string;
     elementalHarmony: string;
     personalizedAdvice: string;
     adviceCardInterpretation?: string;
   }> {
-    const { sajuAnalysis, drawnCards, spreadType, question, previousContext, userName, includeAdviceCard, userMbti, salList, dateContext, seasonalElement } = params;
+    const { sajuAnalysis, drawnCards, spreadType, question, previousContext, userName, includeAdviceCard, userMbti, salList, dateContext, seasonalElement, loveFollowup } = params;
     const userElement = sajuAnalysis.dayMasterElement;
     const elementDescriptions: Record<string, string> = {
       '목': '나무처럼 성장하고 뻗어나가는',
@@ -724,7 +741,9 @@ ${adviceCard ? `조언: ${adviceCard.card.nameKo}(${adviceCard.isReversed ? '역
 가독성: 문단 사이에 줄바꿈(\\n\\n)을 넣고, 한 문단은 2~3문장까지만.
 리딩 흐름: 공감(이 상황에서 느꼈을 마음) → 카드가 하는 말 → 구체적으로 해볼 행동. 일간·별자리·MBTI 같은 성향 이름이나 성격 설명은 리딩에 쓰지 말고, 어떤 마음일지 헤아리고 조언을 맞추는 데만 쓰기.
 문장: 모두 "~해요"체, 한 문장 50자 안팎, 마크다운 기호(**, #) 금지. 상담사가 마주 앉아 말하듯 편한 구어체로("~거든요", "~잖아요"도 자연스럽게). "~할 필요가 있어요", "~를 의미해요" 같은 보고서 말투 금지.${spreadType === 'daily-fortune' || spreadType === 'tomorrow-fortune' ? `
-${spreadType === 'tomorrow-fortune' ? '내일' : '오늘'}의 운세: 총운은 짧게, 금전운과 연애운을 깊게. 금전운은 들어오는 돈·나가는 돈·돈 문제를 결정해도 되는지·금액이나 시간이 들어간 행동 하나. 연애운은 연인이 있을 때·썸이나 짝사랑일 때·혼자일 때로 나눠 연락하기 좋은 때와 피하면 좋은 말이나 행동까지.` : ''}
+${spreadType === 'tomorrow-fortune' ? '내일' : '오늘'}의 운세: 총운은 짧게, 금전운과 연애운을 깊게. 금전운은 들어오는 돈·나가는 돈·돈 문제를 결정해도 되는지·금액이나 시간이 들어간 행동 하나. 연애운은 연인이 있을 때·썸이나 짝사랑일 때·혼자일 때로 나눠 연락하기 좋은 때와 피하면 좋은 말이나 행동까지.` : ''}${loveFollowup ? `
+${formatLoveFollowupBase(loveFollowup)}
+연애운 추가 리딩: 위 운세의 연애운을 이어서 더 깊게 보는 상담이에요. 첫머리에서 앞선 연애운 흐름을 이어 받고, 되풀이하지 말고 한 걸음 더 들어가세요. 연애 이야기만 하세요.` : ''}
 카드 해석: (1) 카드 그림/상징 묘사 먼저 (2) 질문과의 연결 (3) 이 사람 성향에 비춘 의미 (4) 사주 용어 연결은 자연스러울 때만.
 
 ${JSON_GUIDE_RULES}
@@ -790,6 +809,7 @@ ${JSON_GUIDE_RULES}
     userMbti?: string | null;
     salList?: Array<{ name: string; description: string; effect: string; isPositive: boolean; location?: string }>;
     previousContext?: PreviousReading[] | null;
+    loveFollowup?: LoveFollowupContext;
     dateContext: { month: number; season: string; jieqi: string };
     seasonalElement: string;
     partnerSajuAnalysis?: SajuAnalysis;
@@ -806,7 +826,7 @@ ${JSON_GUIDE_RULES}
     mbtiInsight: string;
     compatibilityInsight?: string;
   }> {
-    const { sajuAnalysis, drawnCards, spreadType, question, userName, userMbti, salList, previousContext, dateContext, seasonalElement, partnerSajuAnalysis, partnerMbti } = params;
+    const { sajuAnalysis, drawnCards, spreadType, question, userName, userMbti, salList, previousContext, loveFollowup, dateContext, seasonalElement, partnerSajuAnalysis, partnerMbti } = params;
     const trait = getDayMasterTrait(sajuAnalysis.dayMaster);
 
     // 궁합 분석 섹션 (상대방 정보가 있을 때)
@@ -853,12 +873,13 @@ ${partnerSection}
 카드: ${cardText}
 시기: ${dateContext.month}월 ${dateContext.season}
 ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${formatPreviousReadings(previousContext)}` : ''}
+${loveFollowup ? formatLoveFollowupBase(loveFollowup) : ''}
 
 [응답 형식] 아래 JSON 구조를 정확히 따르세요:
 {
   "persona": "일간 성향·별자리·MBTI를 하나로 합친 이 사람의 모습. 40자 안팎의 짧은 문장 2~3개. 세 정보가 겹치는 기질을 중심에 두고, 서로 다른 부분은 '겉으로는 ~하지만 속으로는 ~'처럼 엮기. 주어진 정보만 사용",
   "feeling": "이런 성향의 사람이 이 질문의 상황에서 느꼈을 법한 마음. 성향 이름이나 성격 설명 없이 마음만, 40자 안팎의 짧은 문장 1~2개. 예(연애 질문일 때): '답장을 기다리는 동안 내 마음만 앞서는 것 같아 불안했을 것 같아요'. 고민이 드러나지 않는 질문이면 빈 문자열",
-  "previousLink": "최근 상담 중 오늘 질문과 주제가 이어지는 것이 있으면 '날짜 질문: 그때 카드·결론이 오늘 질문과 어떻게 이어지는지' 한 문장, 없으면 빈 문자열",
+  "previousLink": "${loveFollowup ? `앞서 본 ${loveFollowup.day}의 운세 연애운이 말한 흐름과 이번 카드가 어떻게 이어지는지 한 문장 (반드시 채우기)` : `최근 상담 중 오늘 질문과 주제가 이어지는 것이 있으면 '날짜 질문: 그때 카드·결론이 오늘 질문과 어떻게 이어지는지' 한 문장, 없으면 빈 문자열`}",
   "keySalNames": "신살명1,신살명2",
   "keySalReasons": "이유1||이유2",
   "keySalPositive": "true,false",
@@ -875,7 +896,7 @@ ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${for
 - cardSummary: 카드 내부 @@, 카드 간 ##
 - keySalReasons: 이유 간 ||
 - 신살 없으면 빈 문자열
-- previousLink: 주제가 확실히 이어질 때만. 애매하면 빈 문자열
+- previousLink: ${loveFollowup ? '앞서 본 운세와 반드시 이어서 쓰기' : '주제가 확실히 이어질 때만. 애매하면 빈 문자열'}
 - 모든 값은 "~해요"체로. persona는 "정화의 ~, 게자리의 ~, INFJ의 ~"처럼 정보 출처를 나열하지 말고 한 사람의 성향으로 말하기. feeling에는 성향 이야기를 넣지 말고 마음만 쓰기`;
 
     // Step 1이 실패하거나 페르소나를 비워 보내도 일간 성향만으로 기본 모습을 만든다
@@ -1206,7 +1227,11 @@ ${previousContext && previousContext.length > 0 ? `[최근 상담 이력]\n${for
     };
     const loveFollowupInstruction = loveFollowup ? `
 ⚠️ 연애운 추가 리딩 지침 (매우 중요!):
-- 이 사람은 방금 ${loveDay}의 운세를 보고, 연애운을 더 깊게 보려고 카드를 세 장 더 뽑았어요.${loveFollowup.baseLoveCard ? ` 앞선 운세의 연애운 카드는 ${loveFollowup.baseLoveCard}였어요. 첫머리에서 그 카드가 말한 흐름을 한 문장으로 이어 받고, 이번 세 장이 그걸 더 자세히 보여 준다는 느낌으로 풀어 주세요.` : ''}
+${formatLoveFollowupBase(loveFollowup)}
+- 이 사람은 방금 위 ${loveDay}의 운세를 보고, 연애운을 더 깊게 보려고 카드를 세 장 더 뽑았어요. 새 리딩이 아니라 이어지는 상담이에요.
+- summary 첫머리에서 앞선 연애운${loveFollowup.baseLoveCard ? `(${loveFollowup.baseLoveCard})` : ''}이 말한 흐름을 한 문장으로 이어 받고, 이번 세 장이 그걸 어떻게 더 자세히 보여 주는지 풀어 주세요. 앞선 리딩과 어긋나는 말을 하면, 왜 달라 보이는지 짚어 주세요.
+- 앞선 리딩에서 한 말을 그대로 되풀이하지 말고, 거기서 한 걸음 더 들어가세요.
+- 이 사람의 사주 기운, 별자리, MBTI에서 드러나는 연애할 때의 마음 습관을 헤아려 조언을 맞추세요. 성향 이름은 말하지 마세요.
 - ${loveStatusGuide[loveFollowup.status]}
 - 세 카드는 각각 자리 이름(${mainCards.map(dc => dc.positionMeaning).join(', ')})의 뜻에 맞춰 해석하세요. 마지막 자리는 ${loveDay} 바로 해볼 수 있는 행동으로 끝내세요.
 - 이 리딩은 연애 이야기만 하세요. 금전운·총운은 다루지 마세요.
