@@ -247,7 +247,7 @@ export const getAIIntegratedReading = async (req: Request, res: Response): Promi
     const hasPartner = !loveFollowup && !!partnerBirthInfo && typeof partnerBirthInfo === 'object' && !Array.isArray(partnerBirthInfo);
     const useAdviceCard = !loveFollowup && !!includeAdviceCard;
     // 유료 전환 전(PAID_MODE off)에는 요금을 받지 않는다 — 무료 사용 기록도 남기지 않는다
-    const paid = isPaidFor(req.user.email);
+    const paid = isPaidFor(req.user.email, req.user.userId);
     // 하루 1회 무료는 "확인 후 기록"이 아니라 기록을 먼저 차지한다 — 동시에 여러 번 요청해도 하나만 무료
     let usedFreeToday = false;
     if (paid && !hasPartner && isDailyFreeSpread(spreadType)) {
