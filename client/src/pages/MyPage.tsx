@@ -103,6 +103,8 @@ export default function MyPage({ onLogout, onBack }: MyPageProps) {
               <p className="text-white/60 text-xs">사주 만세력</p>
               <h1 className="text-2xl font-bold">{user.name}님의 타고난 성향</h1>
               <p className="text-white/60 text-sm">{user.email ?? '카카오로 로그인'}</p>
+              {/* 문의할 때 계정을 찾는 번호 (이메일 없는 소셜 계정도 이것으로 찾는다) */}
+              {user.id && <p className="text-white/40 text-xs mt-0.5 select-all">회원번호 {user.id}</p>}
             </div>
           </div>
           <button

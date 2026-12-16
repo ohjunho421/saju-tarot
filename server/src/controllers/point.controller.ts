@@ -36,7 +36,7 @@ export const getMyPoints = async (req: Request, res: Response): Promise<void> =>
     const usedFreeToday = freeUses.map((use) => use.spreadType as SpreadType);
 
     // paid: 이 회원에게 요금·충전이 적용되는가 (화면이 잔액·요금 표시를 켜고 끄는 기준)
-    res.json({ success: true, data: { points: user.points, usedFreeToday, paid: isPaidFor(req.user.email) } });
+    res.json({ success: true, data: { points: user.points, usedFreeToday, paid: isPaidFor(req.user.email, req.user.userId) } });
   } catch (error) {
     console.error('포인트 조회 오류:', error instanceof Error ? error.message : error);
     res.status(500).json({ error: '포인트 조회 중 오류가 발생했습니다.' });

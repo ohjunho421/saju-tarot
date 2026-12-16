@@ -11,6 +11,8 @@
  * - OWNER_EMAILS            : 쉼표로 구분한 이메일. 서비스 주인 계정이라 PAID_MODE=on이어도 요금 없이 쓴다
  *                             (포인트 차감·하루 무료 기록 없음, 충전도 열리지 않는다). 위 두 설정보다 먼저 본다.
  *                             저장소가 공개라 이메일은 코드가 아니라 환경변수에만 둔다.
+ * - OWNER_USER_IDS          : 쉼표로 구분한 회원번호(User.id). OWNER_EMAILS와 같다. 카카오·구글로 가입해
+ *                             로그인 정보에 이메일이 없는 주인 계정은 이것으로 지정한다 (회원번호는 마이페이지에 보인다).
  *
  * 자세한 내용: docs/features/payment.md
  */
@@ -28,15 +30,19 @@ function emailSet(value: string | undefined): Set<string> {
   );
 }
 
-/** 서비스 주인 계정인가 (요금 없이 쓴다) */
-export function isOwnerEmail(email: string | undefined | null): boolean {
-  if (typeof email !== 'string') return false;
-  return emailSet(process.env.OWNER_EMAILS).has(email.trim().toLowerCase());
+/** 서비스 주인 계정인가 (요금 없이 쓴다) — 이메일 또는 회원번호로 지정 */
+export function isOwner(email: string | undefined | null, userId?: string | null): boolean {
+  if (typeof email === 'string' && emailSet(process.env.OWNER_EMAILS).has(email.trim().toLowerCase())) return true;
+  if (typeof userId === 'string' && userId) {
+    const ids = new Set((process.env.OWNER_USER_IDS ?? '').split(',').map((id) => id.trim()).filter(Boolean));
+    return ids.has(userId);
+  }
+  return false;
 }
 
 /** 이 회원에게 요금과 충전을 적용하는가 */
-export function isPaidFor(email: string | undefined | null): boolean {
-  if (isOwnerEmail(email)) return false;
+export function isPaidFor(email: string | undefined | null, userId?: string | null): boolean {
+  if (isOwner(email, userId)) return false;
   if (isPaidModeOn()) return true;
   if (typeof email !== 'string') return false;
   return emailSet(process.env.PAID_MODE_TEST_EMAILS).has(email.trim().toLowerCase());

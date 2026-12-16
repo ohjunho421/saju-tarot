@@ -105,7 +105,7 @@ export const preparePayment = async (req: Request, res: Response): Promise<void>
     }
 
     // 유료 전환 전에는 심사·점검용 계정만 충전할 수 있다 (이미 만든 주문의 확인과 웹훅은 막지 않는다)
-    if (!isPaidFor(req.user.email)) {
+    if (!isPaidFor(req.user.email, req.user.userId)) {
       res.status(503).json({ error: '포인트 충전은 준비 중입니다.' });
       return;
     }
