@@ -213,6 +213,16 @@ function App() {
     setCurrentStep('home');
   };
 
+  // 첫 화면 충전 상품의 버튼: 로그인 → 충전 창(그 상품을 골라 둔 채로)
+  const handleCharge = (packageId: string) => {
+    if (!isLoggedIn) {
+      setAuthNotice('로그인하면 포인트를 충전할 수 있어요.');
+      setShowAuthModal(true);
+      return;
+    }
+    openCharge(paid ? undefined : '유료 결제는 준비 중이에요. 지금은 모든 리딩을 무료로 볼 수 있어요.', packageId);
+  };
+
   const handleShowPolicy = () => {
     closeCharge();
     setCurrentStep('policy');
@@ -285,7 +295,7 @@ function App() {
 
       <main className="container mx-auto px-4 py-4 md:py-8">
         {currentStep === 'home' && (
-          <HomePage onStart={handleStartReading} />
+          <HomePage onStart={handleStartReading} onCharge={handleCharge} />
         )}
         
         {currentStep === 'reading' && (

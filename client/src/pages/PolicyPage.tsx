@@ -26,7 +26,7 @@ const SPREAD_NAMES: Record<SpreadType, string> = {
 };
 
 export default function PolicyPage({ onBack }: PolicyPageProps) {
-  const { prices, loadPrices } = usePointsStore();
+  const { prices, paid, loadPrices } = usePointsStore();
 
   useEffect(() => {
     loadPrices();
@@ -48,7 +48,8 @@ export default function PolicyPage({ onBack }: PolicyPageProps) {
         <p className="text-white/70 break-keep">
           별사탕은 포인트로 리딩을 봅니다. 1포인트는 1원이고, 필요한 만큼 충전해서 씁니다.
         </p>
-        {prices && !prices.paidMode && (
+        {/* 유료 흐름이 열린 회원(심사용 계정 등)에게는 "준비 중" 문구를 보이지 않는다 */}
+        {prices && !prices.paidMode && !paid && (
           <p className="mt-3 text-sm text-mystical-gold break-keep">
             유료 리딩과 포인트 충전은 준비 중입니다. 열리기 전까지는 모든 리딩을 무료로 볼 수 있어요.
           </p>
