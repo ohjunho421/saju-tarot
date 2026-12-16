@@ -76,7 +76,8 @@ const cleanVoiceScript = (text: string): string => {
   return lastEnd > VOICE_SCRIPT_MAX_LENGTH / 2 ? cut.slice(0, lastEnd + 1) : cut;
 };
 
-// Gemini 2.5 thinking 예산 (pro는 0으로 끌 수 없어 최소 128). 짧은 분석·추천·챗봇 기본값
+// Gemini thinking 예산. 짧은 분석·추천·챗봇 기본값
+// (2.5 Pro·Flash는 2026-12-01 종료돼 3.8 Flash·3.5 Flash-Lite로 자동 전환됨. 3.8 Flash 단가가 2027-01-01에 두 배라 3.5 Flash-Lite로 직접 지정)
 const GEMINI_DEFAULT_THINKING_BUDGET = 1024;
 // 긴 본 해석용. 기존 동적 thinking 실측치(약 2,700토큰)보다 여유 있게
 const GEMINI_LONG_READING_THINKING_BUDGET = 4096;
@@ -104,7 +105,7 @@ const EASY_SIGNALS: EasySignal[] = ['go', 'wait', 'caution'];
 export class AIService {
   private gemini: GoogleGenerativeAI | null = null;
   private claude: Anthropic | null = null;
-  private geminiModels = ['gemini-2.5-flash', 'gemini-2.5-pro'];
+  private geminiModels = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
 
   constructor() {
     console.log('🔍 AI 서비스 초기화 중...');
@@ -335,7 +336,7 @@ JSON으로만 답하세요:
     if (!response && this.gemini) {
       try {
         // 사용자 입력이 그대로 들어가는 기능이라, 일부러 실패를 유도해 비싼 pro까지 호출되지 않게 flash만 쓴다
-        response = await this.tryGeminiWithFallback(prompt, 1024, { jsonMode: true, models: ['gemini-2.5-flash'] });
+        response = await this.tryGeminiWithFallback(prompt, 1024, { jsonMode: true, models: ['gemini-3.5-flash-lite'] });
       } catch (geminiError) {
         console.warn('⚠️ 맞춤 배치 Gemini 실패:', (geminiError as Error).message);
       }
@@ -2054,7 +2055,7 @@ ${params.advice}
       if (this.gemini) {
         try {
           // 짧은 글이라 flash 하나로 충분. 비싼 모델로 넘어가지 않게 고정한다
-          return await this.tryGeminiWithFallback(prompt, 1500, { models: ['gemini-2.5-flash'] });
+          return await this.tryGeminiWithFallback(prompt, 1500, { models: ['gemini-3.5-flash-lite'] });
         } catch (geminiError) {
           const message = (geminiError as Error).message;
           if (/safety|blocked/i.test(message)) throw new Error('음성 대본 요청이 안전 필터에 걸렸습니다.');
